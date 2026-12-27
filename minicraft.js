@@ -216,6 +216,8 @@ const particleColorById = {
   [DIAMOND]: 0x2ee5e0
 };
 
+const leafUniforms = { uTime: { value: 0 } };
+
 // Build Three.js materials (shared across all blocks)
 function buildMaterials() {
   const matDirt = new THREE.MeshLambertMaterial({ map: toThreeTex(canvasTex.dirt) });
@@ -224,20 +226,41 @@ function buildMaterials() {
   const matWoodSide = new THREE.MeshLambertMaterial({ map: toThreeTex(canvasTex.woodSide) });
   const matWoodTop = new THREE.MeshLambertMaterial({ map: toThreeTex(canvasTex.woodTop) });
 
+  const matLeaves = new THREE.MeshLambertMaterial({ map: toThreeTex(canvasTex.leaves) });
+  matLeaves.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = leafUniforms.uTime;
+    shader.vertexShader =
+      `uniform float uTime;\n` +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+         vec4 worldPosTmp = modelMatrix * vec4(transformed, 1.0);
+         float sway = sin(uTime * 1.9 + worldPosTmp.x * 0.9 + worldPosTmp.z * 0.7) * 0.045;
+         transformed.x += sway;
+         transformed.z += sway * 0.6;`
+      );
+  };
+
   return {
     // BoxGeometry material order: +x, -x, +y, -y, +z, -z
     [GRASS]: [matGrassSide, matGrassSide, matGrassTop, matDirt, matGrassSide, matGrassSide],
     [DIRT]: matDirt,
     [STONE]: new THREE.MeshLambertMaterial({ map: toThreeTex(canvasTex.stone) }),
     [WOOD]: [matWoodSide, matWoodSide, matWoodTop, matWoodTop, matWoodSide, matWoodSide],
-    [LEAVES]: new THREE.MeshLambertMaterial({ map: toThreeTex(canvasTex.leaves) }),
+    [LEAVES]: matLeaves,
     [PLANKS]: new THREE.MeshLambertMaterial({ map: toThreeTex(canvasTex.planks) }),
     [GLASS]: new THREE.MeshLambertMaterial({
       map: toThreeTex(canvasTex.glass),
       transparent: true,
       opacity: 0.78
     }),
-    [DIAMOND]: new THREE.MeshLambertMaterial({ map: toThreeTex(canvasTex.diamond) }),
+    [DIAMOND]: new THREE.MeshStandardMaterial({
+      map: toThreeTex(canvasTex.diamond),
+      roughness: 0.35,
+      metalness: 0.35,
+      emissive: new THREE.Color(0x0b3a3a),
+      emissiveIntensity: 0.45
+    }),
     [BEDROCK]: new THREE.MeshLambertMaterial({ map: toThreeTex(canvasTex.bedrock) })
   };
 }
@@ -334,6 +357,8 @@ function syncBlockMesh(x, y, z) {
 
   const mesh = new THREE.Mesh(boxGeo, materials[b]);
   mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+  mesh.castShadow = b !== GLASS;
+  mesh.receiveShadow = b !== GLASS;
   mesh.userData = { x, y, z, blockId: b };
   scene.add(mesh);
   blockMeshes.set(k, mesh);
@@ -530,14 +555,13 @@ function initThree() {
   initialized = true;
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x78a7ff);
-  scene.fog = new THREE.Fog(0x9bc2ff, 18, 46);
+  scene.fog = new THREE.FogExp2(0xa7ccff, 0.021);
 
   camera = new THREE.PerspectiveCamera(
     72,
     window.innerWidth / window.innerHeight,
     0.1,
-    120
+    140
   );
   camera.rotation.order = "YXZ";
 
@@ -545,15 +569,69 @@ function initThree() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   container.innerHTML = "";
   container.appendChild(renderer.domElement);
 
-  // Lighting
-  const hemi = new THREE.HemisphereLight(0xdff0ff, 0x567346, 1.05);
+  // Atmospheric GLSL Sky Dome Shader with Sun Halo
+  const sunDir = new THREE.Vector3(18, 28, 12).normalize();
+  const skyGeo = new THREE.SphereGeometry(95, 24, 16);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uSunDir: { value: sunDir },
+      uTopColor: { value: new THREE.Color(0x3a6fe0) },
+      uHorizonColor: { value: new THREE.Color(0xcce4ff) },
+      uSunColor: { value: new THREE.Color(0xfff6c2) }
+    },
+    vertexShader: `
+      varying vec3 vWorldDir;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldDir = normalize(position);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uSunDir;
+      uniform vec3 uTopColor;
+      uniform vec3 uHorizonColor;
+      uniform vec3 uSunColor;
+      varying vec3 vWorldDir;
+      void main() {
+        vec3 d = normalize(vWorldDir);
+        float h = clamp(d.y * 1.15 + 0.08, 0.0, 1.0);
+        vec3 col = mix(uHorizonColor, uTopColor, pow(h, 0.58));
+        float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
+        col += uSunColor * pow(sunAmt, 14.0) * 0.42;
+        col += vec3(1.0, 0.99, 0.88) * smoothstep(0.996, 0.9985, sunAmt);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+  // Warm sun + hemisphere bounce lighting with soft PCF shadows
+  const hemi = new THREE.HemisphereLight(0xdff0ff, 0x5c7a49, 0.95);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff6d1, 0.85);
-  sun.position.set(18, 28, 12);
+  const sun = new THREE.DirectionalLight(0xfff2c6, 1.15);
+  sun.position.set(WORLD_X / 2 + 16, 26, WORLD_Z / 2 + 10);
+  sun.target.position.set(WORLD_X / 2, 4, WORLD_Z / 2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.near = 2;
+  sun.shadow.camera.far = 65;
+  sun.shadow.camera.left = -22;
+  sun.shadow.camera.right = 22;
+  sun.shadow.camera.top = 22;
+  sun.shadow.camera.bottom = -22;
+  sun.shadow.bias = -0.0015;
   scene.add(sun);
+  scene.add(sun.target);
 
   // Blocky clouds
   cloudGroup = new THREE.Group();
@@ -655,15 +733,31 @@ function onMouseDown(e) {
     const nz = z + Math.round(n.z);
     if (!inBounds(nx, ny, nz) || getBlock(nx, ny, nz) !== AIR) return;
 
-    // Don't place inside the player
-    const insidePlayer =
-      playerPos.x + PLAYER_RADIUS > nx &&
-      playerPos.x - PLAYER_RADIUS < nx + 1 &&
-      playerPos.y + PLAYER_HEIGHT > ny &&
-      playerPos.y < ny + 1 &&
-      playerPos.z + PLAYER_RADIUS > nz &&
-      playerPos.z - PLAYER_RADIUS < nz + 1;
-    if (insidePlayer) return;
+    // Place blocks smoothly even right under the player's feet (pillaring / towering!)
+    const eps = 0.08;
+    const horizOverlap =
+      playerPos.x + PLAYER_RADIUS - eps > nx &&
+      playerPos.x - PLAYER_RADIUS + eps < nx + 1 &&
+      playerPos.z + PLAYER_RADIUS - eps > nz &&
+      playerPos.z - PLAYER_RADIUS + eps < nz + 1;
+    const vertOverlap =
+      playerPos.y + PLAYER_HEIGHT - eps > ny &&
+      playerPos.y + eps < ny + 1;
+
+    if (horizOverlap && vertOverlap) {
+      const feetPenetration = ny + 1 - playerPos.y;
+      const canStepUp =
+        feetPenetration > 0 &&
+        feetPenetration <= 0.72 &&
+        !collidesAt(playerPos.x, ny + 1.001, playerPos.z);
+      if (canStepUp) {
+        playerPos.y = ny + 1.001;
+        playerVel.y = Math.max(0, playerVel.y);
+        onGround = true;
+      } else {
+        return;
+      }
+    }
 
     setBlock(nx, ny, nz, selectedItem.id);
     inventory[selectedItem.id] = have - 1;
@@ -730,7 +824,11 @@ function update(dt) {
   playerVel.y = Math.max(-22, playerVel.y - 20.0 * dt);
   const nextY = playerPos.y + playerVel.y * dt;
   if (collidesAt(playerPos.x, nextY, playerPos.z)) {
-    if (playerVel.y < 0) onGround = true;
+    if (playerVel.y < 0) {
+      onGround = true;
+      // Snap cleanly onto block top so placing under feet never gets stuck by float drift
+      playerPos.y = Math.floor(playerPos.y + 0.001);
+    }
     playerVel.y = 0;
   } else {
     playerPos.y = nextY;
@@ -760,6 +858,9 @@ function update(dt) {
   } else {
     highlightMesh.visible = false;
   }
+
+  // Animate GLSL waving leaves shader
+  leafUniforms.uTime.value += dt;
 
   // Clouds drift
   if (cloudGroup) {
