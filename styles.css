@@ -329,6 +329,252 @@ body {
   opacity: 0.75;
 }
 
+/* ---------- Ground Actors (Minecraft Skins) ---------- */
+.actors {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.mc-actor {
+  --px: 3px;
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  will-change: transform;
+  transition: transform 3.2s linear;
+  transform: translateX(0);
+}
+
+.mc-actor-left {
+  left: 0;
+  transform: translateX(-140px);
+}
+
+.mc-actor-right {
+  right: 0;
+  transform: translateX(140px);
+}
+
+.mc-nametag {
+  font-family: var(--pixel-font);
+  font-size: 9px;
+  line-height: 1;
+  color: #f8f8f8;
+  text-shadow: 1px 1px 0 #1f1f1f;
+  background: rgba(0, 0, 0, 0.48);
+  padding: 4px 6px 3px;
+  margin-bottom: 5px;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.mc-bubble {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px) scale(0.92);
+  font-family: var(--pixel-font);
+  font-size: 8px;
+  line-height: 1.35;
+  color: #1f1f1f;
+  background: #fdfdf6;
+  border: 2px solid #1f1f1f;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.3);
+  padding: 5px 7px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.mc-bubble::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -4px;
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid #1f1f1f;
+}
+
+.mc-actor.talking .mc-bubble {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.mc-rig {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: bottom center;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.25));
+  transition: transform 0.15s ease;
+}
+
+.mc-part {
+  display: block;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.mc-head {
+  width: calc(8 * var(--px));
+  height: calc(8 * var(--px));
+  position: relative;
+  z-index: 3;
+  transform-origin: bottom center;
+}
+
+.mc-body-row {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+  z-index: 2;
+}
+
+.mc-torso {
+  width: calc(8 * var(--px));
+  height: calc(12 * var(--px));
+}
+
+.mc-arm {
+  width: calc(4 * var(--px));
+  height: calc(12 * var(--px));
+  transform-origin: top center;
+}
+
+.mc-legs-row {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+  z-index: 1;
+}
+
+.mc-leg {
+  width: calc(4 * var(--px));
+  height: calc(12 * var(--px));
+  transform-origin: top center;
+}
+
+/* Facing glance tilt (keeps nametag/bubble readable) */
+.mc-actor.look-right .mc-rig {
+  transform: rotateY(-12deg);
+}
+
+.mc-actor.look-left .mc-rig {
+  transform: rotateY(12deg);
+}
+
+/* Walking animation */
+.mc-actor.walking .mc-rig {
+  animation: mcWalkBob 0.36s steps(2) infinite;
+}
+
+.mc-actor.walking .mc-arm-r,
+.mc-actor.walking .mc-leg-l {
+  animation: mcSwingA 0.36s ease-in-out infinite alternate;
+}
+
+.mc-actor.walking .mc-arm-l,
+.mc-actor.walking .mc-leg-r {
+  animation: mcSwingB 0.36s ease-in-out infinite alternate;
+}
+
+/* Idle breathing bob */
+.mc-actor.idle .mc-head {
+  animation: mcIdleHead 1.6s ease-in-out infinite alternate;
+}
+
+.mc-actor.idle .mc-arm-r {
+  animation: mcIdleArmR 1.8s ease-in-out infinite alternate;
+}
+
+.mc-actor.idle .mc-arm-l {
+  animation: mcIdleArmL 1.8s ease-in-out infinite alternate;
+}
+
+/* Wave animation */
+.mc-actor.waving .mc-arm-l {
+  animation: mcWaveL 0.32s ease-in-out infinite alternate;
+}
+
+.mc-actor.waving-right .mc-arm-r {
+  animation: mcWaveR 0.32s ease-in-out infinite alternate;
+}
+
+/* Quick playful jump */
+.mc-actor.jumping .mc-rig {
+  animation: mcJump 0.42s cubic-bezier(0.28, 0.84, 0.42, 1);
+}
+
+/* Slight shake */
+.mc-actor.shaking .mc-head {
+  animation: mcHeadShake 0.45s steps(2);
+}
+
+@keyframes mcWalkBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes mcSwingA {
+  from { transform: rotate(16deg) scaleY(0.95); }
+  to { transform: rotate(-16deg) scaleY(0.95); }
+}
+
+@keyframes mcSwingB {
+  from { transform: rotate(-16deg) scaleY(0.95); }
+  to { transform: rotate(16deg) scaleY(0.95); }
+}
+
+@keyframes mcIdleHead {
+  from { transform: translateY(0); }
+  to { transform: translateY(1px); }
+}
+
+@keyframes mcIdleArmR {
+  from { transform: rotate(2deg); }
+  to { transform: rotate(6deg); }
+}
+
+@keyframes mcIdleArmL {
+  from { transform: rotate(-2deg); }
+  to { transform: rotate(-6deg); }
+}
+
+@keyframes mcWaveL {
+  from { transform: rotate(-135deg); }
+  to { transform: rotate(-165deg); }
+}
+
+@keyframes mcWaveR {
+  from { transform: rotate(135deg); }
+  to { transform: rotate(165deg); }
+}
+
+@keyframes mcJump {
+  0% { transform: translateY(0); }
+  45% { transform: translateY(-18px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes mcHeadShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-2px); }
+  75% { transform: translateX(2px); }
+}
+
 /* ---------- Ground Layers (Grass, Dirt, Stone) ---------- */
 .ground {
   position: absolute;
@@ -404,6 +650,21 @@ body {
 
   .hero {
     margin-top: -10vh;
+  }
+
+  .mc-actor {
+    --px: 2px;
+  }
+
+  .mc-nametag {
+    font-size: 7px;
+    padding: 3px 4px 2px;
+    margin-bottom: 3px;
+  }
+
+  .mc-bubble {
+    font-size: 6.5px;
+    padding: 4px 5px;
   }
 
   .footer {
