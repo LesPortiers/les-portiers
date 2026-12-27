@@ -26,7 +26,7 @@ splashEl.textContent = splashes[Math.floor(Math.random() * splashes.length)];
 let toastTimer;
 let knockCount = 0;
 
-const UNLOCK_KNOCKS = 20;
+const UNLOCK_KNOCKS = 4;
 
 function triggerKnock() {
   knockCount += 1;
@@ -44,12 +44,10 @@ function triggerKnock() {
         window.openMiniMinecraft();
       }
     }, 320);
-  } else if (knockCount >= 10) {
-    msg = `${knockCount}/${UNLOCK_KNOCKS}... La porte tremble !`;
-  } else if (knockCount >= 5) {
-    msg = `${knockCount}/${UNLOCK_KNOCKS}... Continue de toquer !`;
+  } else if (knockCount === UNLOCK_KNOCKS - 1) {
+    msg = `${knockCount}/${UNLOCK_KNOCKS}... Encore un coup !`;
   } else {
-    msg = replies[(knockCount - 1) % replies.length];
+    msg = `${knockCount}/${UNLOCK_KNOCKS}... ${replies[(knockCount - 1) % replies.length]}`;
   }
 
   toastEl.textContent = msg;
