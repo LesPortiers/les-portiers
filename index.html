@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>LES PORTIERS</title>
   <meta name="description" content="LES PORTIERS — lesportiers.fr" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
@@ -16,23 +16,61 @@
 </head>
 <body>
   <div class="world" role="main">
-    <!-- Pixel Sky -->
+    <!-- Festive Night Sky -->
     <div class="sky" aria-hidden="true">
-      <div class="sun"></div>
+      <div class="stars" id="stars"></div>
+      <div class="moon"></div>
       <div class="cloud cloud-1"></div>
       <div class="cloud cloud-2"></div>
       <div class="cloud cloud-3"></div>
       <div class="cloud cloud-4"></div>
     </div>
 
+    <!-- Pixel Fireworks & Snow/Confetti Canvas -->
+    <canvas class="fx-canvas" id="fireworksCanvas" aria-hidden="true"></canvas>
+
+    <!-- Festive Fairy Lights Garland -->
+    <div class="garland" id="garland" aria-hidden="true"></div>
+
+    <!-- Top-right quick controls -->
+    <div class="top-actions">
+      <button
+        type="button"
+        class="salvo-btn sound-btn"
+        id="soundBtn"
+        title="Activer ou couper le son"
+        aria-label="Activer ou couper le son"
+        aria-pressed="true"
+      >
+        <span class="sound-icon" id="soundIcon" aria-hidden="true">♪</span>
+        <span class="salvo-label" id="soundLabel">Son</span>
+      </button>
+      <button
+        type="button"
+        class="salvo-btn"
+        id="salvoBtn"
+        title="Lancer un bouquet final !"
+        aria-label="Lancer un bouquet final"
+      >
+        <span class="salvo-icon" aria-hidden="true">✦</span>
+        <span class="salvo-label">Feux !</span>
+      </button>
+    </div>
+
     <!-- Centerpiece Title Area -->
     <header class="hero">
+      <div class="ny-badge" id="nyCountdown" aria-live="polite">
+        <span class="ny-badge-star" aria-hidden="true">★</span>
+        <span class="ny-badge-text" id="nyCountdownText">NOUVEL AN 2027</span>
+        <span class="ny-badge-star" aria-hidden="true">★</span>
+      </div>
+
       <div class="logo-wrap">
         <h1 class="mc-title" aria-label="LES PORTIERS">
           <span class="mc-title-shadow" aria-hidden="true">LES PORTIERS</span>
           <span class="mc-title-main">LES PORTIERS</span>
         </h1>
-        <p class="splash" id="splash">lesportiers.fr !</p>
+        <p class="splash" id="splash">Bonne année 2027 !</p>
       </div>
 
       <!-- Pixel Oak Gate / Door icon (Les Portiers!) -->
@@ -71,13 +109,25 @@
           <rect x="10" y="12" width="1" height="2" fill="#e5e5e5" />
           <rect x="13" y="12" width="1" height="2" fill="#e5e5e5" />
           <!-- Top highlights -->
-          <rect x="2" y="1" width="20" height="1" fill="#a8a8a8" />
+          <rect x="2" y="1" width="20" height="1" fill="#f0f6ff" />
+          <rect x="2" y="2" width="8" height="1" fill="#dcebff" />
+          <rect x="16" y="2" width="6" height="1" fill="#dcebff" />
           <rect x="5" y="4" width="14" height="1" fill="#454545" />
-          <!-- Lanterns -->
+          <!-- Festive garland across arch -->
+          <rect x="4" y="3" width="16" height="1" fill="#2d6b34" />
+          <rect x="5" y="4" width="2" height="1" fill="#3a8a43" />
+          <rect x="9" y="4" width="2" height="1" fill="#3a8a43" />
+          <rect x="13" y="4" width="2" height="1" fill="#3a8a43" />
+          <rect x="17" y="4" width="2" height="1" fill="#3a8a43" />
+          <rect x="6" y="3" width="1" height="1" fill="#ff5e5e" />
+          <rect x="10" y="3" width="1" height="1" fill="#ffd95a" />
+          <rect x="14" y="3" width="1" height="1" fill="#63d2ff" />
+          <rect x="18" y="3" width="1" height="1" fill="#ffd95a" />
+          <!-- Warm Glowing Lanterns -->
           <rect x="0" y="8" width="2" height="3" fill="#3a3a3a" />
-          <rect x="0" y="9" width="2" height="1" fill="#ffd95a" />
+          <rect x="0" y="9" width="2" height="1" fill="#ffe270" />
           <rect x="22" y="8" width="2" height="3" fill="#3a3a3a" />
-          <rect x="22" y="9" width="2" height="1" fill="#ffd95a" />
+          <rect x="22" y="9" width="2" height="1" fill="#ffe270" />
         </svg>
       </button>
 
@@ -104,6 +154,7 @@
           <div class="mc-bubble"></div>
           <div class="mc-nametag">Osamaitre</div>
           <div class="mc-rig">
+            <div class="mc-party-hat mc-hat-gold" aria-hidden="true"></div>
             <canvas class="mc-part mc-head" width="8" height="8"></canvas>
             <div class="mc-body-row">
               <canvas class="mc-part mc-arm mc-arm-r" width="4" height="12"></canvas>
@@ -126,6 +177,7 @@
           <div class="mc-bubble"></div>
           <div class="mc-nametag">Mahfaeraak</div>
           <div class="mc-rig">
+            <div class="mc-party-hat mc-hat-ruby" aria-hidden="true"></div>
             <canvas class="mc-part mc-head" width="8" height="8"></canvas>
             <div class="mc-body-row">
               <canvas class="mc-part mc-arm mc-arm-r" width="4" height="12"></canvas>
@@ -146,8 +198,8 @@
 
     <!-- Minecraft-style bottom metadata -->
     <footer class="footer">
-      <span class="footer-left">lesportiers.fr</span>
-      <span class="footer-right">Bientôt en ligne</span>
+      <span class="footer-left">lesportiers.fr · Édition Nouvel An 2027</span>
+      <span class="footer-right">Clique dans le ciel pour tirer un feu !</span>
     </footer>
   </div>
 
