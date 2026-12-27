@@ -3,6 +3,8 @@ const splashes = [
   "RDV chez Paul le 31 !",
   "Bonne année 2027 !",
   "Merci Paul pour l'accueil !",
+  "Elios_MC build la porte !",
+  "Witus1010 a rasé la montagne !",
   "3... 2... 1... !",
   "Vive les portiers !",
   "Chez Paul c'est légendaire !",
@@ -490,31 +492,304 @@ function triggerGuardHop() {
   });
 }
 
+// Cast roster for alternating duo dialogues!
+const CAST = {
+  osamaitre: { name: "Osamaitre", skin: "./assets/osamaitre.png", hat: "mc-hat-gold", prop: "redstone" },
+  mahfaeraak: { name: "Mahfaeraak", skin: "./assets/mahfaeraak.png", hat: "mc-hat-ruby", prop: "beer" },
+  elios: { name: "Elios_MC", skin: "./assets/elios_mc.png", hat: "mc-hat-emerald", prop: null },
+  witus: { name: "Witus1010", skin: "./assets/witus1010.png", hat: "mc-hat-sapphire", prop: null }
+};
+
+function applyActorCast(actorEl, castKey) {
+  const info = CAST[castKey];
+  if (!actorEl || !info) return;
+  actorEl.dataset.skin = info.skin;
+  actorEl.dataset.name = info.name;
+  const tag = actorEl.querySelector(".mc-nametag");
+  if (tag) tag.textContent = info.name;
+
+  const rig = actorEl.querySelector(".mc-rig");
+  if (rig) {
+    const hat = rig.querySelector(".mc-party-hat");
+    if (hat) {
+      hat.className = `mc-party-hat ${info.hat}`;
+    }
+    // Remove old props and attach the character's signature prop
+    rig.querySelectorAll(".mc-prop-beer, .mc-prop-redstone").forEach((n) => n.remove());
+    if (info.prop === "beer") {
+      const beer = document.createElement("div");
+      beer.className = "mc-prop-beer";
+      beer.setAttribute("aria-hidden", "true");
+      rig.appendChild(beer);
+    } else if (info.prop === "redstone") {
+      const torch = document.createElement("div");
+      torch.className = "mc-prop-redstone";
+      torch.setAttribute("aria-hidden", "true");
+      rig.appendChild(torch);
+    }
+  }
+  renderCharacterFromSkin(actorEl);
+}
+
+// Add a live visual prop right between the two characters in each dialogue scene!
+let activeScenePropEl = null;
+
+function clearSceneProp() {
+  if (activeScenePropEl) {
+    activeScenePropEl.remove();
+    activeScenePropEl = null;
+  }
+}
+
+function getScenePropStage() {
+  if (!actorsLayer) return null;
+  if (!activeScenePropEl) {
+    activeScenePropEl = document.createElement("div");
+    activeScenePropEl.className = "scene-prop-stage";
+    actorsLayer.appendChild(activeScenePropEl);
+  }
+  return activeScenePropEl;
+}
+
+function triggerSceneAction(action) {
+  const stage = getScenePropStage();
+  if (!stage) return;
+  const stageRect = stage.getBoundingClientRect();
+  const cx = stageRect.left + stageRect.width / 2;
+  const cy = stageRect.top + stageRect.height - 20;
+
+  const addBlk = (col, row, cls, delay = 0) => {
+    setTimeout(() => {
+      if (!activeScenePropEl) return;
+      const b = document.createElement("div");
+      b.className = `rare-block ${cls}`;
+      b.style.left = `${col * 16 + 16}px`;
+      b.style.bottom = `${row * 16}px`;
+      stage.appendChild(b);
+      playBlockPlace();
+    }, delay);
+  };
+
+  switch (action) {
+    case "beer_barrel":
+      stage.innerHTML = "";
+      addBlk(1, 0, "rb-barrel", 0);
+      addBlk(2, 0, "rb-barrel", 140);
+      addBlk(3, 0, "rb-barrel", 280);
+      addBlk(2, 1, "rb-glow", 420);
+      spawnParticleBurst(cx, cy - 12, ["#ffd24d", "#fff6d6", "#e09a24"], 18, 90, 90, 4);
+      break;
+    case "redstone_circuit":
+      stage.innerHTML = "";
+      addBlk(0, 0, "rb-redstone", 0);
+      addBlk(1, 0, "rb-redstone", 120);
+      addBlk(2, 0, "rb-lamp", 240);
+      addBlk(3, 0, "rb-redstone", 360);
+      addBlk(4, 0, "rb-lamp", 480);
+      spawnParticleBurst(cx, cy, ["#ff2a2a", "#ff8080", "#ffd24d"], 16, 80, 50, 4);
+      break;
+    case "build_roof":
+      stage.innerHTML = "";
+      addBlk(1, 0, "rb-planks", 0);
+      addBlk(3, 0, "rb-planks", 110);
+      addBlk(0, 1, "rb-copper", 220);
+      addBlk(1, 1, "rb-wood", 320);
+      addBlk(2, 1, "rb-glass", 420);
+      addBlk(3, 1, "rb-wood", 520);
+      addBlk(4, 1, "rb-copper", 620);
+      addBlk(1, 2, "rb-copper", 720);
+      addBlk(2, 2, "rb-copper", 820);
+      addBlk(3, 2, "rb-copper", 920);
+      addBlk(2, 3, "rb-glow", 1020);
+      break;
+    case "tavern_arch":
+      stage.innerHTML = "";
+      addBlk(0, 0, "rb-wood", 0);
+      addBlk(1, 0, "rb-barrel", 120);
+      addBlk(2, 0, "rb-barrel", 240);
+      addBlk(3, 0, "rb-wood", 360);
+      addBlk(0, 1, "rb-copper", 460);
+      addBlk(3, 1, "rb-copper", 560);
+      addBlk(1, 2, "rb-glow", 660);
+      addBlk(2, 2, "rb-glow", 760);
+      break;
+    case "obsidian_wall":
+      stage.innerHTML = "";
+      addBlk(1, 0, "rb-obsidian", 0);
+      addBlk(2, 0, "rb-obsidian", 100);
+      addBlk(3, 0, "rb-obsidian", 200);
+      addBlk(1, 1, "rb-obsidian", 300);
+      addBlk(2, 1, "rb-obsidian", 400);
+      addBlk(3, 1, "rb-obsidian", 500);
+      break;
+    case "blast_tnt":
+      addBlk(2, 0, "rb-tnt", 0);
+      playCreeperHiss();
+      setTimeout(() => {
+        playCreeperBoom();
+        skyFlashAlpha = 0.24;
+        skyFlashColor = "#ffd8a8";
+        spawnParticleBurst(
+          cx,
+          cy,
+          ["#ff6d00", "#ffd24d", "#7b7f8a", "#ffffff", "#e6495c"],
+          44,
+          190,
+          170,
+          6
+        );
+        if (stage) stage.innerHTML = "";
+        triggerGuardHop();
+      }, 950);
+      break;
+    case "crater_rubble":
+      spawnParticleBurst(cx, cy, ["#656973", "#7b7f8a", "#866043", "#eef5ff"], 36, 150, 180, 5);
+      playCreeperBoom();
+      break;
+    case "lever_flip":
+      stage.innerHTML = "";
+      addBlk(2, 0, "rb-cobble", 0);
+      addBlk(2, 1, "rb-redstone", 160);
+      spawnParticleBurst(cx, cy - 16, ["#ff2a2a", "#ffd24d", "#ffffff"], 22, 120, 60, 4);
+      break;
+    default:
+      break;
+  }
+}
+
 const dialogueSets = [
-  [
-    { who: "left", text: "On fait ça où ?", pose: "waving" },
-    { who: "right", text: "Chez Paul !", pose: "jumping" },
-    { who: "left", text: "T'as ramené les verres ?", pose: "look-right" },
-    { who: "right", text: "Et les feux !", pose: "jumping" }
-  ],
-  [
-    { who: "left", text: "Bonne année 2027 !", pose: "waving" },
-    { who: "right", text: "T'as le champagne ?", pose: "jumping" },
-    { who: "left", text: "J'ai que des blocs...", pose: "shaking" },
-    { who: "right", text: "Parfait, santé !", pose: "jumping" }
-  ],
-  [
-    { who: "right", text: "Mate les feux !", pose: "waving-right" },
-    { who: "left", text: "Trop beau le ciel !", pose: "idle" },
-    { who: "right", text: "On va chez Paul ?", pose: "look-left" },
-    { who: "left", text: "Toujours chez Paul !", pose: "jumping" }
-  ],
-  [
-    { who: "left", text: "3... 2... 1... !", pose: "jumping" },
-    { who: "right", text: "Bonne année à tous !", pose: "waving-right" },
-    { who: "left", text: "Longue vie aux portiers !", pose: "waving" },
-    { who: "right", text: "Et merci Paul !", pose: "jumping" }
-  ]
+  // Osamaitre & Mahfaeraak
+  {
+    left: "osamaitre",
+    right: "mahfaeraak",
+    lines: [
+      { who: "left", text: "On fait ça où ?", pose: "waving" },
+      { who: "right", text: "Chez Paul !", pose: "jumping" },
+      { who: "left", text: "T'as ramené les bières ?", pose: "look-right" },
+      { who: "right", text: "Triple belge au frais !", pose: "serving", action: "beer_barrel" }
+    ]
+  },
+  // Elios_MC & Witus1010
+  {
+    left: "elios",
+    right: "witus",
+    lines: [
+      { who: "left", text: "J'ai mis 8h sur ce toit", pose: "building", action: "build_roof" },
+      { who: "right", text: "Il manque un truc...", pose: "look-left" },
+      { who: "left", text: "De la lanterne ?", pose: "waving" },
+      { who: "right", text: "Non, de la TNT.", pose: "jumping", action: "blast_tnt" }
+    ]
+  },
+  // Osamaitre & Elios_MC
+  {
+    left: "osamaitre",
+    right: "elios",
+    lines: [
+      { who: "right", text: "Planque pas ta redstone", pose: "waving-right" },
+      { who: "left", text: "C'est de l'art pur !", pose: "redstone", action: "redstone_circuit" },
+      { who: "right", text: "C'est moche dehors...", pose: "shaking" },
+      { who: "left", text: "Cache-la en steampunk !", pose: "jumping", action: "build_roof" }
+    ]
+  },
+  // Mahfaeraak & Witus1010
+  {
+    left: "mahfaeraak",
+    right: "witus",
+    lines: [
+      { who: "left", text: "T'as vidé la cave ?", pose: "serving", action: "beer_barrel" },
+      { who: "right", text: "Non, la montagne !", pose: "jumping", action: "blast_tnt" },
+      { who: "left", text: "Ma bière était dedans...", pose: "shaking" },
+      { who: "right", text: "Oups... une tournée ?", pose: "waving-right" }
+    ]
+  },
+  // Elios_MC & Mahfaeraak
+  {
+    left: "elios",
+    right: "mahfaeraak",
+    lines: [
+      { who: "left", text: "Je te fais une auberge", pose: "building", action: "tavern_arch" },
+      { who: "right", text: "En chêne et cuivre ?", pose: "serving" },
+      { who: "left", text: "Avec 12 tireuses !", pose: "jumping", action: "beer_barrel" },
+      { who: "right", text: "T'es mon builder d'or.", pose: "serving" }
+    ]
+  },
+  // Osamaitre & Witus1010
+  {
+    left: "osamaitre",
+    right: "witus",
+    lines: [
+      { who: "left", text: "J'ai fait un canon TNT", pose: "redstone", action: "obsidian_wall" },
+      { who: "right", text: "Il vise une montagne ?", pose: "jumping" },
+      { who: "left", text: "La porte de Paul !", pose: "shaking" },
+      { who: "right", text: "TIRE !! (non j'rigole)", pose: "jumping", action: "blast_tnt" }
+    ]
+  },
+  // Osamaitre & Mahfaeraak
+  {
+    left: "osamaitre",
+    right: "mahfaeraak",
+    lines: [
+      { who: "left", text: "J'ai automatisé la porte !", pose: "redstone", action: "redstone_circuit" },
+      { who: "right", text: "Avec 40 répéteurs ?", pose: "shaking" },
+      { who: "left", text: "Seulement 38.", pose: "look-right" },
+      { who: "right", text: "Bois une mousse, calme.", pose: "serving", action: "beer_barrel" }
+    ]
+  },
+  // Elios_MC & Witus1010
+  {
+    left: "elios",
+    right: "witus",
+    lines: [
+      { who: "right", text: "T'aimes mon terraforming?", pose: "jumping", action: "crater_rubble" },
+      { who: "left", text: "Y'a un cratère de 80m", pose: "shaking" },
+      { who: "right", text: "Ça respire la liberté !", pose: "waving-right" },
+      { who: "left", text: "Passe-moi la pierre...", pose: "building", action: "build_roof" }
+    ]
+  },
+  // Mahfaeraak & Osamaitre
+  {
+    left: "mahfaeraak",
+    right: "osamaitre",
+    lines: [
+      { who: "left", text: "Goûte cette IPA houblon !", pose: "serving", action: "beer_barrel" },
+      { who: "right", text: "Elle fait du 15 ticks ?", pose: "redstone", action: "redstone_circuit" },
+      { who: "left", text: "Non, elle fait 8 degrés.", pose: "shaking" },
+      { who: "right", text: "Validé ! Santé !", pose: "jumping" }
+    ]
+  },
+  // Witus1010 & Elios_MC
+  {
+    left: "witus",
+    right: "elios",
+    lines: [
+      { who: "left", text: "J'ai rasé le serveur 2", pose: "jumping", action: "blast_tnt" },
+      { who: "right", text: "Même mon dirigeable ?", pose: "shaking" },
+      { who: "left", text: "Il volait trop bas...", pose: "waving" },
+      { who: "right", text: "Je change d'équipe.", pose: "building", action: "obsidian_wall" }
+    ]
+  },
+  // Osamaitre & Mahfaeraak
+  {
+    left: "osamaitre",
+    right: "mahfaeraak",
+    lines: [
+      { who: "left", text: "Touche pas ce levier !", pose: "redstone", action: "lever_flip" },
+      { who: "right", text: "Ça tire une bière ?", pose: "look-left" },
+      { who: "left", text: "Non, ça ouvre l'enfer.", pose: "shaking" },
+      { who: "right", text: "Trop tard j'ai clic.", pose: "serving", action: "blast_tnt" }
+    ]
+  },
+  // Mahfaeraak & Elios_MC
+  {
+    left: "mahfaeraak",
+    right: "elios",
+    lines: [
+      { who: "left", text: "Bonne année 2027 !", pose: "serving", action: "beer_barrel" },
+      { who: "right", text: "T'as vu les feux ?", pose: "waving-right" },
+      { who: "left", text: "Plus beau qu'une stout !", pose: "serving" },
+      { who: "right", text: "Merci Paul pour ce 31!", pose: "jumping", action: "tavern_arch" }
+    ]
+  }
 ];
 
 let sceneIndex = 0;
@@ -530,7 +805,10 @@ function clearActorPoses(actor) {
     "talking",
     "look-left",
     "look-right",
-    "jumping"
+    "jumping",
+    "building",
+    "serving",
+    "redstone"
   );
 }
 
@@ -548,9 +826,9 @@ function setBubble(actor, text) {
 function getStopOffset() {
   const w = window.innerWidth;
   if (w <= 600) {
-    return Math.round(Math.max(18, w * 0.1));
+    return Math.round(Math.max(16, w * 0.08));
   }
-  return Math.round(Math.min(w * 0.27, Math.max(96, w * 0.5 - 150)));
+  return Math.round(Math.min(w * 0.19, Math.max(72, w * 0.5 - 240)));
 }
 
 function placeOffscreen() {
@@ -561,11 +839,26 @@ function placeOffscreen() {
   void actorOsamaitre.offsetWidth;
 }
 
+let rareActive = false;
+let sceneBusy = false;
+
 function runScene() {
   if (!actorOsamaitre || !actorMahfaeraak) return;
 
-  const lines = dialogueSets[sceneIndex % dialogueSets.length];
+  // Wait if a big rare event (Elios/Witus/Creeper) is currently occupying the stage
+  if (rareActive) {
+    setTimeout(runScene, 1800);
+    return;
+  }
+
+  sceneBusy = true;
+  const scene = dialogueSets[sceneIndex % dialogueSets.length];
+  const lines = scene.lines;
   sceneIndex += 1;
+
+  // Swap the two stage actors to match this scene's duo!
+  applyActorCast(actorOsamaitre, scene.left);
+  applyActorCast(actorMahfaeraak, scene.right);
 
   clearActorPoses(actorOsamaitre);
   clearActorPoses(actorMahfaeraak);
@@ -612,6 +905,9 @@ function runScene() {
           speaker.classList.add(beat.pose);
         }
         setBubble(speaker, beat.text);
+        if (beat.action) {
+          triggerSceneAction(beat.action);
+        }
       }, delay);
       delay += duration;
     });
@@ -620,6 +916,7 @@ function runScene() {
     setTimeout(() => {
       setBubble(actorOsamaitre, "");
       setBubble(actorMahfaeraak, "");
+      clearSceneProp();
       clearActorPoses(actorOsamaitre);
       clearActorPoses(actorMahfaeraak);
       actorOsamaitre.classList.add("idle");
@@ -638,7 +935,15 @@ function runScene() {
       actorOsamaitre.style.transform = "translateX(-140px)";
       actorMahfaeraak.style.transform = "translateX(140px)";
 
-      setTimeout(runScene, walkOutMs + 900);
+      setTimeout(() => {
+        sceneBusy = false;
+        // Alternate cleanly: dialogue scene -> big rare event -> dialogue scene!
+        if (typeof triggerNextQueuedRareEvent === "function") {
+          triggerNextQueuedRareEvent();
+        } else {
+          runScene();
+        }
+      }, walkOutMs + 700);
     }, delay + 900);
   }, walkInMs);
 }
@@ -654,7 +959,7 @@ window.addEventListener("resize", () => {
   }
 });
 
-runScene();
+// Startup is orchestrated cleanly by triggerNextQueuedRareEvent() below so events never overlap.
 
 /* ---------- Twinkling Pixel Stars ---------- */
 function initStars() {
@@ -1173,7 +1478,6 @@ requestAnimationFrame(tickFireworks);
 
 /* ---------- Rare Minecraft Surprise Events ---------- */
 const actorsLayer = document.getElementById("actors");
-let rareActive = false;
 
 const shootingStars = [];
 let sleighObj = null;
@@ -1448,9 +1752,290 @@ function triggerRareSleigh() {
   showRareToast("Ho ho ho ! En retard pour 2027 !", 2600);
 }
 
-// Hook shooting star & sleigh rendering into the existing fireworks loop
+// Hook shooting star, sleigh & mushroom cloud rendering into the fireworks loop
 function drawRareCanvasEffects(dt) {
   if (!fxCtx) return;
+
+  // Realistic animated atomic mushroom clouds!
+  for (let i = mushroomClouds.length - 1; i >= 0; i -= 1) {
+    const c = mushroomClouds[i];
+    c.age += dt;
+    if (c.age >= c.maxAge) {
+      mushroomClouds.splice(i, 1);
+      continue;
+    }
+
+    const p = Math.min(1, c.age / 2.2); // Growth progress 0 -> 1
+    const fade = c.age > 3.5 ? Math.max(0, 1 - (c.age - 3.5) / (c.maxAge - 3.5)) : 1;
+    const easeOut = 1 - Math.pow(1 - p, 3);
+
+    const maxStemH = Math.min(fxHeight * 0.56, 360);
+    const stemH = maxStemH * easeOut;
+    const capY = c.groundY - stemH;
+    const capRadiusX = (fxWidth < 600 ? 120 : 195) * (0.25 + easeOut * 0.85);
+    const capRadiusY = (fxWidth < 600 ? 54 : 84) * (0.3 + easeOut * 0.78);
+    const stemW = (fxWidth < 600 ? 44 : 68) * (0.45 + easeOut * 0.65);
+
+    // Emit rising incandescent embers & billowing dark smoke puffs
+    c.emitTimer -= dt;
+    if (c.emitTimer <= 0 && c.age < 4.2) {
+      c.emitTimer = 0.04;
+      const firePalette = ["#fff8cc", "#ffd54f", "#ff8f00", "#e65100", "#b71c1c"];
+      const smokePalette = ["#3d3430", "#4f433e", "#2b2421", "#6b5a52", "#8d6e63"];
+
+      // Stem column puffs
+      for (let k = 0; k < 2; k += 1) {
+        c.puffs.push({
+          x: c.x + (Math.random() - 0.5) * stemW * 0.9,
+          y: c.groundY - Math.random() * stemH * 0.95,
+          vx: (Math.random() - 0.5) * 28,
+          vy: -42 - Math.random() * 55,
+          size: 16 + Math.random() * 18,
+          life: 1.1 + Math.random() * 0.9,
+          maxLife: 2.0,
+          color: Math.random() < 0.52 ? firePalette[Math.floor(Math.random() * firePalette.length)] : smokePalette[Math.floor(Math.random() * smokePalette.length)]
+        });
+      }
+
+      // Billowing mushroom cap puffs
+      for (let k = 0; k < 4; k += 1) {
+        const ang = Math.random() * Math.PI * 2;
+        const rx = Math.cos(ang) * capRadiusX * (0.35 + Math.random() * 0.65);
+        const ry = Math.sin(ang) * capRadiusY * (0.35 + Math.random() * 0.65);
+        const isInner = Math.abs(rx) < capRadiusX * 0.5 && ry > -capRadiusY * 0.35;
+        c.puffs.push({
+          x: c.x + rx,
+          y: capY + ry,
+          vx: Math.sign(rx) * (18 + Math.random() * 34),
+          vy: -14 - Math.random() * 24 + (ry > 0 ? 12 : -8),
+          size: 22 + Math.random() * 26,
+          life: 1.4 + Math.random() * 1.1,
+          maxLife: 2.5,
+          color: isInner && Math.random() < 0.72
+            ? firePalette[Math.floor(Math.random() * firePalette.length)]
+            : smokePalette[Math.floor(Math.random() * smokePalette.length)]
+        });
+      }
+    }
+
+    // 1. Expanding ground shockwave ring (onde de choc)
+    if (c.age < 1.55) {
+      const sp = c.age / 1.55;
+      const ringW = (fxWidth * 0.58) * (0.12 + sp * 0.98);
+      const ringH = 18 + sp * 28;
+      fxCtx.save();
+      fxCtx.globalAlpha = (1 - sp) * 0.65;
+      fxCtx.strokeStyle = "#fff5d6";
+      fxCtx.lineWidth = Math.max(2, Math.round(10 * (1 - sp)));
+      fxCtx.beginPath();
+      fxCtx.ellipse(c.x, c.groundY - 8, ringW, ringH, 0, 0, Math.PI * 2);
+      fxCtx.stroke();
+      fxCtx.restore();
+    }
+
+    // 2. Wilson condensation ring midway up the stem
+    if (c.age > 0.35 && c.age < 3.6) {
+      const wp = (c.age - 0.35) / 3.25;
+      const wRingX = stemW * 1.15 + wp * (fxWidth < 600 ? 75 : 135);
+      const wRingY = 10 + wp * 12;
+      fxCtx.save();
+      fxCtx.globalAlpha = Math.max(0, (1 - wp) * 0.55);
+      fxCtx.strokeStyle = "#eef5ff";
+      fxCtx.lineWidth = Math.max(2, Math.round(8 * (1 - wp)));
+      fxCtx.beginPath();
+      fxCtx.ellipse(c.x, c.groundY - stemH * 0.58, wRingX, wRingY, 0, 0, Math.PI * 2);
+      fxCtx.stroke();
+      fxCtx.restore();
+    }
+
+    // 3. Soft warm ambient glow radiating from the atomic fireball
+    fxCtx.save();
+    fxCtx.globalAlpha = fade * 0.42;
+    const grad = fxCtx.createRadialGradient(c.x, capY, 12, c.x, capY, capRadiusX * 1.4);
+    grad.addColorStop(0, "#fff2a6");
+    grad.addColorStop(0.42, "rgba(255, 130, 0, 0.55)");
+    grad.addColorStop(1, "rgba(255, 70, 0, 0)");
+    fxCtx.fillStyle = grad;
+    fxCtx.beginPath();
+    fxCtx.arc(c.x, capY, capRadiusX * 1.4, 0, Math.PI * 2);
+    fxCtx.fill();
+    fxCtx.restore();
+
+    // 4. Base ground dust skirt
+    fxCtx.save();
+    fxCtx.globalAlpha = fade * 0.72;
+    fxCtx.fillStyle = "#5c4d45";
+    fxCtx.fillRect(Math.round(c.x - stemW * 1.4), Math.round(c.groundY - 22), Math.round(stemW * 2.8), 22);
+    fxCtx.fillStyle = "#ff8f00";
+    fxCtx.fillRect(Math.round(c.x - stemW * 0.65), Math.round(c.groundY - 16), Math.round(stemW * 1.3), 16);
+    fxCtx.restore();
+
+    // 5. Render & update all volumetric pixel smoke/fire puffs
+    for (let j = c.puffs.length - 1; j >= 0; j -= 1) {
+      const pf = c.puffs[j];
+      pf.life -= dt;
+      if (pf.life <= 0) {
+        c.puffs.splice(j, 1);
+        continue;
+      }
+      pf.x += pf.vx * dt;
+      pf.y += pf.vy * dt;
+      pf.size += dt * 10;
+      const alpha = Math.max(0, (pf.life / pf.maxLife) * fade * 0.92);
+      const half = Math.round(pf.size / 2);
+      fxCtx.save();
+      fxCtx.globalAlpha = alpha;
+      fxCtx.fillStyle = pf.color;
+      fxCtx.fillRect(Math.round(pf.x) - half, Math.round(pf.y) - half, Math.round(pf.size), Math.round(pf.size));
+      fxCtx.restore();
+    }
+  }
+
+  // Steampunk Airship sailing majestically across the starry sky!
+  if (airshipObj) {
+    const a = airshipObj;
+    a.phase += dt * 2.1;
+    a.propAngle += dt * 18;
+    if (a.x < a.targetX) {
+      a.x = Math.min(a.targetX, a.x + a.vx * dt);
+    } else {
+      a.x += Math.sin(a.phase * 0.45) * 18 * dt;
+    }
+    const ay = Math.round(a.y + Math.sin(a.phase) * 7);
+    const ax = Math.round(a.x);
+    const s = fxWidth < 600 ? 0.72 : 1;
+
+    // Gentle steam puffs from brass smokestack
+    a.steamTimer -= dt;
+    if (a.steamTimer <= 0) {
+      a.steamTimer = 0.08;
+      sparks.push({
+        x: ax - 18 * s,
+        y: ay + 34 * s,
+        vx: -26 + (Math.random() - 0.5) * 12,
+        vy: -22 - Math.random() * 14,
+        gravity: -10,
+        drag: 0.96,
+        life: 0.85,
+        maxLife: 0.85,
+        size: 6,
+        color: Math.random() < 0.5 ? "rgba(235, 240, 250, 0.78)" : "rgba(200, 210, 225, 0.65)",
+        twinkle: false
+      });
+    }
+
+    fxCtx.save();
+    fxCtx.translate(ax, ay);
+    fxCtx.scale(s, s);
+
+    // Tail fins (brass & crimson)
+    fxCtx.fillStyle = "#b53c3c";
+    fxCtx.fillRect(-86, -24, 24, 14);
+    fxCtx.fillRect(-86, 10, 24, 14);
+    fxCtx.fillStyle = "#ffd24d";
+    fxCtx.fillRect(-88, -24, 4, 48);
+
+    // Main steampunk balloon envelope (cream/parchment + copper stripes)
+    fxCtx.fillStyle = "#f2dfc0";
+    fxCtx.fillRect(-68, -26, 136, 52);
+    fxCtx.fillStyle = "#e0c59b";
+    fxCtx.fillRect(-74, -18, 148, 36);
+    fxCtx.fillStyle = "#fff5e0";
+    fxCtx.fillRect(-58, -28, 116, 10);
+
+    // Copper/brass riveted straps
+    fxCtx.fillStyle = "#b86b35";
+    [-46, -16, 14, 44].forEach((bx) => {
+      fxCtx.fillRect(bx, -28, 6, 56);
+    });
+    fxCtx.fillStyle = "#ffd24d";
+    fxCtx.fillRect(-72, -2, 144, 5);
+    fxCtx.fillRect(68, -10, 12, 20); // brass nose cone
+    fxCtx.fillStyle = "#fff3b0";
+    fxCtx.fillRect(78, -4, 5, 8);
+
+    // Rigging ropes down to gondola
+    fxCtx.fillStyle = "#6e4e2e";
+    fxCtx.fillRect(-34, 26, 3, 20);
+    fxCtx.fillRect(30, 26, 3, 20);
+    fxCtx.fillRect(-14, 26, 2, 20);
+    fxCtx.fillRect(14, 26, 2, 20);
+
+    // Wooden steampunk gondola hull
+    fxCtx.fillStyle = "#7a4b2a";
+    fxCtx.fillRect(-44, 44, 88, 18);
+    fxCtx.fillStyle = "#59351c";
+    fxCtx.fillRect(-38, 60, 76, 6);
+    fxCtx.fillStyle = "#ffd24d";
+    fxCtx.fillRect(-44, 44, 88, 3);
+
+    // Glowing amber portholes
+    [-26, -6, 14, 30].forEach((px) => {
+      fxCtx.fillStyle = "#ffe075";
+      fxCtx.fillRect(px, 49, 7, 7);
+    });
+
+    // Smokestack
+    fxCtx.fillStyle = "#4d4d59";
+    fxCtx.fillRect(-24, 30, 8, 14);
+    fxCtx.fillStyle = "#ffd24d";
+    fxCtx.fillRect(-26, 28, 12, 4);
+
+    // Spinning brass stern propeller
+    const propH = Math.round(6 + Math.abs(Math.sin(a.propAngle)) * 18);
+    fxCtx.fillStyle = "#ffd24d";
+    fxCtx.fillRect(-52, 52 - Math.floor(propH / 2), 6, propH);
+
+    // Dangling golden lantern at bow
+    fxCtx.fillStyle = "#ffe075";
+    fxCtx.fillRect(46, 56, 6, 8);
+    fxCtx.fillStyle = "rgba(255, 224, 117, 0.35)";
+    fxCtx.fillRect(42, 52, 14, 16);
+
+    fxCtx.restore();
+  }
+
+  // Falling Tactical Nuke missile streaking from orbit!
+  if (nukeMissileObj) {
+    const m = nukeMissileObj;
+    m.t += dt / m.duration;
+    const p = Math.min(1, m.t);
+    m.x = m.startX + (m.targetX - m.startX) * p;
+    m.y = m.startY + (m.targetY - m.startY) * p;
+
+    // Blazing contrail sparks
+    for (let k = 0; k < 3; k += 1) {
+      sparks.push({
+        x: m.x + (Math.random() - 0.5) * 10,
+        y: m.y + (Math.random() - 0.5) * 10,
+        vx: (Math.random() - 0.5) * 35,
+        vy: -20 - Math.random() * 40,
+        gravity: 20,
+        drag: 0.94,
+        life: 0.45 + Math.random() * 0.2,
+        maxLife: 0.65,
+        size: 6 + Math.floor(Math.random() * 6),
+        color: Math.random() < 0.45 ? "#fff7cc" : Math.random() < 0.7 ? "#ff9100" : "#ff3b30",
+        twinkle: false
+      });
+    }
+
+    const ang = Math.atan2(m.targetY - m.startY, m.targetX - m.startX);
+    fxCtx.save();
+    fxCtx.translate(Math.round(m.x), Math.round(m.y));
+    fxCtx.rotate(ang);
+    // Missile body
+    fxCtx.fillStyle = "#3b3e47";
+    fxCtx.fillRect(-18, -7, 34, 14);
+    fxCtx.fillStyle = "#e6495c";
+    fxCtx.fillRect(10, -7, 10, 14); // red warhead nose
+    fxCtx.fillStyle = "#ffd24d";
+    fxCtx.fillRect(-2, -7, 5, 14); // caution stripe
+    // Glowing rocket thruster
+    fxCtx.fillStyle = "#ffffff";
+    fxCtx.fillRect(-28, -5, 12, 10);
+    fxCtx.restore();
+  }
 
   // Shooting stars
   for (let i = shootingStars.length - 1; i >= 0; i -= 1) {
@@ -1546,24 +2131,1107 @@ function drawRareCanvasEffects(dt) {
   }
 }
 
-const RARE_EVENTS = [
+function playBlockPlace() {
+  const ctx = ensureAudio();
+  if (!ctx || !sfxGain || ctx.state !== "running") return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(240 + Math.random() * 80, now);
+  osc.frequency.exponentialRampToValueAtTime(110, now + 0.065);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.45, now + 0.006);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+  osc.connect(gain);
+  gain.connect(sfxGain);
+  osc.start(now);
+  osc.stop(now + 0.085);
+}
+
+function createSkinActorElement(name, skinPath, hatClass) {
+  const el = document.createElement("div");
+  el.className = "mc-actor";
+  el.dataset.skin = skinPath;
+  el.dataset.name = name;
+  el.style.left = "0";
+  el.innerHTML =
+    '<div class="mc-bubble"></div>' +
+    `<div class="mc-nametag">${name}</div>` +
+    '<div class="mc-rig">' +
+    `<div class="mc-party-hat ${hatClass}" aria-hidden="true"></div>` +
+    '<canvas class="mc-part mc-head" width="8" height="8"></canvas>' +
+    '<div class="mc-body-row">' +
+    '<canvas class="mc-part mc-arm mc-arm-r" width="4" height="12"></canvas>' +
+    '<canvas class="mc-part mc-torso" width="8" height="12"></canvas>' +
+    '<canvas class="mc-part mc-arm mc-arm-l" width="4" height="12"></canvas>' +
+    "</div>" +
+    '<div class="mc-legs-row">' +
+    '<canvas class="mc-part mc-leg mc-leg-r" width="4" height="12"></canvas>' +
+    '<canvas class="mc-part mc-leg mc-leg-l" width="4" height="12"></canvas>' +
+    "</div></div>";
+  renderCharacterFromSkin(el);
+  return el;
+}
+
+// Elios_MC arrives and builds a cute little snow-capped tower block by block!
+function triggerEliosBuild() {
+  if (!actorsLayer || rareActive) return;
+  rareActive = true;
+
+  const stopX = Math.round(fxWidth * (fxWidth < 600 ? 0.16 : 0.2));
+  const buildX = stopX + (fxWidth < 600 ? 48 : 66);
+
+  const elios = createSkinActorElement("Elios_MC", "./assets/elios_mc.png", "mc-hat-emerald");
+  elios.style.transition = "none";
+  elios.style.transform = "translateX(-120px)";
+  actorsLayer.appendChild(elios);
+
+  const buildStage = document.createElement("div");
+  buildStage.className = "rare-build-stage";
+  buildStage.style.left = `${buildX}px`;
+  actorsLayer.appendChild(buildStage);
+
+  void elios.offsetWidth;
+  elios.style.transition = "transform 2.2s linear";
+  elios.classList.add("walking");
+  elios.style.transform = `translateX(${stopX}px)`;
+
+  // Cozy 3x4 pixel cottage/tower blueprint [col, rowFromBottom, class]
+  const blueprint = [
+    [0, 0, "rb-cobble"], [1, 0, "rb-wood"], [2, 0, "rb-cobble"],
+    [0, 1, "rb-planks"], [1, 1, "rb-glow"], [2, 1, "rb-planks"],
+    [0, 2, "rb-planks"], [1, 2, "rb-glass"], [2, 2, "rb-planks"],
+    [0, 3, "rb-snow"], [1, 3, "rb-snow"], [2, 3, "rb-snow"],
+    [1, 4, "rb-glow"]
+  ];
+
+  // Start building!
+  setTimeout(() => {
+    clearActorPoses(elios);
+    elios.classList.add("idle", "look-right", "building");
+    setBubble(elios, "J'build un truc vite fait !");
+
+    blueprint.forEach(([col, row, cls], idx) => {
+      setTimeout(() => {
+        const blk = document.createElement("div");
+        blk.className = `rare-block ${cls}`;
+        blk.style.left = `${col * 16}px`;
+        blk.style.bottom = `${row * 16}px`;
+        buildStage.appendChild(blk);
+        playBlockPlace();
+      }, idx * 185);
+    });
+  }, 2250);
+
+  // Admire finished build
+  const doneTime = 2250 + blueprint.length * 185 + 250;
+  setTimeout(() => {
+    clearActorPoses(elios);
+    elios.classList.add("idle", "look-right", "jumping");
+    setBubble(elios, "Stylé non ?!");
+  }, doneTime);
+
+  // Walk away & poof blocks into golden sparkles
+  setTimeout(() => {
+    setBubble(elios, "");
+    clearActorPoses(elios);
+    elios.classList.add("walking");
+    elios.style.transition = "transform 2.2s linear";
+    elios.style.transform = "translateX(-140px)";
+
+    const rect = buildStage.getBoundingClientRect();
+    spawnParticleBurst(
+      rect.left + 24,
+      rect.top - 32,
+      ["#eef5ff", "#ffd24d", "#b5844e", "#57e389"],
+      24,
+      110,
+      80,
+      5
+    );
+    buildStage.remove();
+
+    setTimeout(() => {
+      elios.remove();
+      rareActive = false;
+    }, 2300);
+  }, doneTime + 2400);
+}
+
+// Witus1010 arrives, plants 6 TNT, and triggers a COLOSSAL mountain + MUSHROOM CLOUD!
+const mushroomClouds = [];
+
+function spawnMushroomCloud(x, groundY) {
+  mushroomClouds.push({
+    x,
+    groundY,
+    age: 0,
+    maxAge: 5.8,
+    emitTimer: 0,
+    puffs: []
+  });
+
+  // Seed instant hot core fireball puffs
+  const coreColors = ["#ffffff", "#fff9c4", "#ffd54f", "#ff9100", "#ff5252"];
+  for (let i = 0; i < 42; i += 1) {
+    const a = Math.random() * Math.PI * 2;
+    const spd = 25 + Math.random() * 145;
+    sparks.push({
+      x: x + (Math.random() - 0.5) * 32,
+      y: groundY - 24 - Math.random() * 24,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd * 0.6 - 75,
+      gravity: 35,
+      drag: 0.94,
+      life: 1.1 + Math.random() * 0.7,
+      maxLife: 1.8,
+      size: 10 + Math.floor(Math.random() * 10),
+      color: coreColors[Math.floor(Math.random() * coreColors.length)],
+      twinkle: false
+    });
+  }
+}
+
+function playNuclearBoom() {
+  const ctx = ensureAudio();
+  if (!ctx || !noiseBuffer || !sfxGain || ctx.state !== "running") return;
+  const now = ctx.currentTime;
+
+  // Massive sub-bass seismic drop
+  const sub = ctx.createOscillator();
+  const sGain = ctx.createGain();
+  sub.type = "sine";
+  sub.frequency.setValueAtTime(115, now);
+  sub.frequency.exponentialRampToValueAtTime(20, now + 1.45);
+  sGain.gain.setValueAtTime(0.95, now);
+  sGain.gain.exponentialRampToValueAtTime(0.001, now + 1.55);
+  sub.connect(sGain);
+  sGain.connect(sfxGain);
+  sub.start(now);
+  sub.stop(now + 1.6);
+
+  // Rolling thunderous shockwave noise
+  [0, 0.18, 0.42].forEach((delay, idx) => {
+    const t = now + delay;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(idx === 0 ? 3200 : 1200, t);
+    filter.frequency.exponentialRampToValueAtTime(95, t + 1.8);
+    const nGain = ctx.createGain();
+    nGain.gain.setValueAtTime(0.001, t);
+    nGain.gain.linearRampToValueAtTime(idx === 0 ? 0.9 : 0.48, t + 0.025);
+    nGain.gain.exponentialRampToValueAtTime(0.001, t + 1.85);
+    src.connect(filter);
+    filter.connect(nGain);
+    nGain.connect(sfxGain);
+    src.start(t);
+    src.stop(t + 1.9);
+  });
+}
+
+function triggerWitusMountain() {
+  if (!actorsLayer || rareActive) return;
+  rareActive = true;
+
+  const isMobile = fxWidth < 600;
+  const mountainWidth = isMobile ? 206 : 304;
+  const mountainX = Math.max(
+    Math.round(fxWidth * 0.34),
+    Math.round(fxWidth - mountainWidth - (isMobile ? 4 : 20))
+  );
+  const witusStopX = Math.max(18, mountainX - (isMobile ? 46 : 78));
+
+  // Spawn GIGANTIC 14-row x 19-col snowy Minecraft mountain!
+  const mountain = document.createElement("div");
+  mountain.className = "rare-mountain";
+  mountain.style.left = `${mountainX}px`;
+
+  const rows = 14;
+  const cols = 19;
+  for (let row = 0; row < rows; row += 1) {
+    const inset = Math.floor(row * 0.65);
+    const startCol = Math.max(0, inset);
+    const endCol = Math.min(cols - 1, cols - 1 - inset);
+    for (let col = startCol; col <= endCol; col += 1) {
+      let cls = "rb-stone";
+      const isOuter = col === startCol || col === endCol;
+      if (row >= rows - 3 || (row >= 6 && isOuter)) {
+        cls = "rb-snow";
+      } else if (row === 0) {
+        cls = Math.random() < 0.45 ? "rb-bedrock" : "rb-cobble";
+      } else if (row < 4) {
+        cls = Math.random() < 0.14 ? "rb-ore-diamond" : "rb-cobble";
+      } else if (row < 8 && Math.random() < 0.08) {
+        cls = "rb-ore-diamond";
+      }
+      const blk = document.createElement("div");
+      blk.className = `rare-block ${cls}`;
+      blk.style.left = `${col * 16}px`;
+      blk.style.bottom = `${row * 16}px`;
+      mountain.appendChild(blk);
+    }
+  }
+  actorsLayer.appendChild(mountain);
+
+  const witus = createSkinActorElement("Witus1010", "./assets/witus1010.png", "mc-hat-sapphire");
+  witus.style.transition = "none";
+  witus.style.transform = `translateX(${fxWidth + 120}px)`;
+  actorsLayer.appendChild(witus);
+
+  void witus.offsetWidth;
+  witus.style.transition = "transform 2.2s linear";
+  witus.classList.add("walking");
+  witus.style.transform = `translateX(${witusStopX}px)`;
+
+  // Arrive and inspect the colossal mountain
+  setTimeout(() => {
+    clearActorPoses(witus);
+    witus.classList.add("idle", "look-right", "building");
+    setBubble(witus, "Elle gêne là.");
+
+    // Plant 6 flashing TNT blocks along the massive base!
+    [16, 56, 96, 144, 192, 240].forEach((tx, idx) => {
+      setTimeout(() => {
+        const tnt = document.createElement("div");
+        tnt.className = "rare-block rb-tnt";
+        tnt.style.left = `${tx}px`;
+        tnt.style.bottom = "0px";
+        mountain.appendChild(tnt);
+        playBlockPlace();
+      }, idx * 145);
+    });
+  }, 2250);
+
+  // Back up + hiss!
+  setTimeout(() => {
+    clearActorPoses(witus);
+    witus.classList.add("idle", "jumping");
+    setBubble(witus, "ABRI !!");
+    witus.style.transition = "transform 0.6s ease-out";
+    witus.style.transform = `translateX(${Math.max(10, witusStopX - 88)}px)`;
+    playCreeperHiss();
+    triggerGuardHop();
+  }, 3350);
+
+  // ATOMIC KABOOM!! Mushroom cloud + shockwave + rock shower!
+  setTimeout(() => {
+    const rect = mountain.getBoundingClientRect();
+    const bx = rect.left + rect.width / 2;
+    const groundY = rect.bottom;
+    const by = rect.top + rect.height / 2;
+    mountain.remove();
+
+    playNuclearBoom();
+    skyFlashAlpha = 0.85;
+    skyFlashColor = "#fffbe0";
+
+    // Launch realistic pixel-art mushroom cloud!
+    spawnMushroomCloud(bx, groundY);
+
+    // Huge flying rock / snow / diamond / fire debris shower
+    spawnParticleBurst(
+      bx,
+      by,
+      ["#7b7f8a", "#5c6370", "#eef5ff", "#ffd24d", "#ff6d00", "#5be5ff", "#34363d", "#ffffff"],
+      180,
+      400,
+      230,
+      8
+    );
+
+    if (worldEl) {
+      worldEl.classList.remove("mega-boom");
+      void worldEl.offsetWidth;
+      worldEl.classList.add("mega-boom");
+      setTimeout(() => worldEl.classList.remove("mega-boom"), 1200);
+    }
+
+    clearActorPoses(witus);
+    witus.classList.add("idle", "jumping");
+    setBubble(witus, "Nickel, tout plat !");
+    triggerGuardHop();
+    showRareToast("☢ Witus1010 a rasé la montagne !", 3000);
+  }, 4650);
+
+  // Walk offscreen happily after admiring the mushroom cloud
+  setTimeout(() => {
+    setBubble(witus, "");
+    clearActorPoses(witus);
+    witus.classList.add("walking");
+    witus.style.transition = "transform 2.2s linear";
+    witus.style.transform = `translateX(${fxWidth + 160}px)`;
+    setTimeout(() => {
+      witus.remove();
+      rareActive = false;
+    }, 2350);
+  }, 8400);
+}
+
+// Steampunk Airship & Tactical Nuke state
+let airshipObj = null;
+let nukeMissileObj = null;
+
+function playNukeSiren() {
+  const ctx = ensureAudio();
+  if (!ctx || !sfxGain || ctx.state !== "running") return;
+  const now = ctx.currentTime;
+  [0, 0.58, 1.16].forEach((offset) => {
+    const t = now + offset;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(520, t);
+    osc.frequency.linearRampToValueAtTime(920, t + 0.28);
+    osc.frequency.linearRampToValueAtTime(520, t + 0.54);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.24, t + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+    osc.connect(gain);
+    gain.connect(sfxGain);
+    osc.start(t);
+    osc.stop(t + 0.56);
+  });
+}
+
+function playMissileWhistle() {
+  const ctx = ensureAudio();
+  if (!ctx || !sfxGain || ctx.state !== "running") return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(1650, now);
+  osc.frequency.exponentialRampToValueAtTime(220, now + 0.95);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(0.28, now + 0.08);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
+  osc.connect(gain);
+  gain.connect(sfxGain);
+  osc.start(now);
+  osc.stop(now + 1.0);
+}
+
+// EPIC CROSSOVER: Elios_MC brings his Steampunk Airship -> Witus1010 accidentally calls a TACTICAL NUKE!
+function triggerSteampunkAirshipNuke() {
+  if (!actorsLayer || rareActive) return;
+  rareActive = true;
+
+  const isMobile = fxWidth < 600;
+  const eliosStopX = Math.round(fxWidth * (isMobile ? 0.12 : 0.22));
+  const witusStopX = Math.round(fxWidth * (isMobile ? 0.72 : 0.68));
+  const airshipY = Math.round(fxHeight * (isMobile ? 0.22 : 0.24));
+
+  // Spawn Elios_MC proudly introducing his Steampunk Airship
+  const elios = createSkinActorElement("Elios_MC", "./assets/elios_mc.png", "mc-hat-emerald");
+  elios.style.transition = "none";
+  elios.style.transform = "translateX(-120px)";
+  actorsLayer.appendChild(elios);
+
+  void elios.offsetWidth;
+  elios.style.transition = "transform 1.8s linear";
+  elios.classList.add("walking");
+  elios.style.transform = `translateX(${eliosStopX}px)`;
+
+  // Launch the detailed Steampunk Airship drifting in from the left!
+  airshipObj = {
+    x: -220,
+    y: airshipY,
+    targetX: Math.round(fxWidth * 0.5),
+    vx: 110,
+    phase: 0,
+    propAngle: 0,
+    steamTimer: 0,
+    alive: true
+  };
+
+  setTimeout(() => {
+    clearActorPoses(elios);
+    elios.classList.add("idle", "look-right", "waving");
+    setBubble(elios, "Mon dirigeable steampunk !");
+  }, 1850);
+
+  // Witus1010 walks in from the right and accidentally calls a Tactical Nuke!
+  const witus = createSkinActorElement("Witus1010", "./assets/witus1010.png", "mc-hat-sapphire");
+  witus.style.transition = "none";
+  witus.style.transform = `translateX(${fxWidth + 120}px)`;
+  actorsLayer.appendChild(witus);
+
+  setTimeout(() => {
+    void witus.offsetWidth;
+    witus.style.transition = "transform 1.8s linear";
+    witus.classList.add("walking");
+    witus.style.transform = `translateX(${witusStopX}px)`;
+  }, 2600);
+
+  setTimeout(() => {
+    clearActorPoses(witus);
+    witus.classList.add("idle", "look-left", "building");
+    setBubble(witus, "Oups... mauvaise touche !");
+    playBlockPlace();
+  }, 4450);
+
+  // TACTICAL NUKE INCOMING alarm + red banner + countdown!
+  let alertBanner = null;
+  setTimeout(() => {
+    playNukeSiren();
+    if (worldEl) worldEl.classList.add("nuke-alarm");
+    alertBanner = document.createElement("div");
+    alertBanner.className = "nuke-alert-banner";
+    alertBanner.textContent = "⚠ TACTICAL NUKE INCOMING · 3 ⚠";
+    document.body.appendChild(alertBanner);
+    setTimeout(() => {
+      if (alertBanner) alertBanner.textContent = "⚠ TACTICAL NUKE INCOMING · 2 ⚠";
+    }, 620);
+    setTimeout(() => {
+      if (alertBanner) alertBanner.textContent = "⚠ TACTICAL NUKE INCOMING · 1 ⚠";
+    }, 1240);
+
+    setBubble(elios, "ATTENDS QUOI ?!");
+    clearActorPoses(elios);
+    elios.classList.add("idle", "jumping");
+    triggerGuardHop();
+  }, 5300);
+
+  // Launch the falling Tactical Nuke missile from orbit directly toward the airship!
+  setTimeout(() => {
+    playMissileWhistle();
+    const targetX = airshipObj ? airshipObj.x : fxWidth * 0.5;
+    const targetY = airshipObj ? airshipObj.y : fxHeight * 0.24;
+    nukeMissileObj = {
+      x: targetX + (isMobile ? 90 : 180),
+      y: -90,
+      startX: targetX + (isMobile ? 90 : 180),
+      startY: -90,
+      targetX,
+      targetY,
+      t: 0,
+      duration: 0.92
+    };
+  }, 6300);
+
+  // FULL-SCREEN TACTICAL NUKE IMPACT ON THE STEAMPUNK AIRSHIP!!
+  setTimeout(() => {
+    if (alertBanner) {
+      alertBanner.remove();
+      alertBanner = null;
+    }
+    if (worldEl) worldEl.classList.remove("nuke-alarm");
+
+    const impactX = airshipObj ? airshipObj.x : fxWidth * 0.5;
+    const impactY = airshipObj ? airshipObj.y : fxHeight * 0.24;
+    airshipObj = null;
+    nukeMissileObj = null;
+
+    // Blinding full-screen whiteout flash!
+    const whiteout = document.createElement("div");
+    whiteout.className = "nuke-whiteout";
+    document.body.appendChild(whiteout);
+    setTimeout(() => whiteout.remove(), 1700);
+
+    playNuclearBoom();
+    setTimeout(() => playNuclearBoom(), 220);
+
+    // GIGANTIC double mushroom cloud filling the sky!
+    spawnMushroomCloud(impactX, fxHeight * 0.82);
+    spawnMushroomCloud(impactX + (Math.random() - 0.5) * 80, impactY + 40);
+
+    // Massive steampunk airship debris shower (copper, brass, wood, ember, smoke)!
+    spawnParticleBurst(
+      impactX,
+      impactY,
+      ["#d48a4b", "#ffd24d", "#8a5a32", "#f4e1c1", "#ff6d00", "#ff3b30", "#3d3430", "#ffffff"],
+      220,
+      460,
+      195,
+      9
+    );
+
+    if (worldEl) {
+      worldEl.classList.remove("mega-boom");
+      void worldEl.offsetWidth;
+      worldEl.classList.add("mega-boom");
+      setTimeout(() => worldEl.classList.remove("mega-boom"), 1200);
+    }
+
+    clearActorPoses(elios);
+    elios.classList.add("idle", "jumping");
+    setBubble(elios, "MON DIRIGEABLE !!");
+
+    clearActorPoses(witus);
+    witus.classList.add("idle", "shaking");
+    setBubble(witus, "Désolé... j'ai glissé.");
+
+    triggerGuardHop();
+    showRareToast("☢ Tactical Nuke par Witus1010 !", 3400);
+  }, 7240);
+
+  // Wrap up & stroll offstage
+  setTimeout(() => {
+    setBubble(elios, "");
+    setBubble(witus, "");
+    clearActorPoses(elios);
+    clearActorPoses(witus);
+    elios.classList.add("walking");
+    witus.classList.add("walking");
+    elios.style.transition = "transform 2.2s linear";
+    witus.style.transition = "transform 2.2s linear";
+    elios.style.transform = "translateX(-140px)";
+    witus.style.transform = `translateX(${fxWidth + 160}px)`;
+
+    setTimeout(() => {
+      elios.remove();
+      witus.remove();
+      rareActive = false;
+    }, 2300);
+  }, 11100);
+}
+
+// Mini redstone test between Osamaitre & Witus1010!
+function triggerRedstoneTest() {
+  if (!actorsLayer || rareActive) return;
+  rareActive = true;
+
+  const isMobile = fxWidth < 600;
+  const osaX = Math.round(fxWidth * (isMobile ? 0.2 : 0.28));
+  const witusX = Math.round(fxWidth * (isMobile ? 0.62 : 0.6));
+
+  const osa = createSkinActorElement("Osamaitre", "./assets/osamaitre.png", "mc-hat-gold");
+  osa.querySelector(".mc-rig")?.appendChild(
+    Object.assign(document.createElement("div"), { className: "mc-prop-redstone" })
+  );
+  osa.style.transition = "none";
+  osa.style.transform = "translateX(-120px)";
+  actorsLayer.appendChild(osa);
+
+  const witus = createSkinActorElement("Witus1010", "./assets/witus1010.png", "mc-hat-sapphire");
+  witus.style.transition = "none";
+  witus.style.transform = `translateX(${fxWidth + 120}px)`;
+  actorsLayer.appendChild(witus);
+
+  void osa.offsetWidth;
+  osa.style.transition = "transform 1.8s linear";
+  witus.style.transition = "transform 1.8s linear";
+  osa.classList.add("walking");
+  witus.classList.add("walking");
+  osa.style.transform = `translateX(${osaX}px)`;
+  witus.style.transform = `translateX(${witusX}px)`;
+
+  setTimeout(() => {
+    clearActorPoses(osa);
+    osa.classList.add("idle", "look-right", "redstone");
+    setBubble(osa, "Touche PAS ce bouton !");
+    clearActorPoses(witus);
+    witus.classList.add("idle", "look-left");
+  }, 1900);
+
+  setTimeout(() => {
+    setBubble(osa, "");
+    clearActorPoses(witus);
+    witus.classList.add("idle", "look-left", "jumping");
+    setBubble(witus, "J'ai appuyé !");
+    playDoorKnock();
+    playCreeperHiss();
+  }, 3600);
+
+  setTimeout(() => {
+    const r = osa.getBoundingClientRect();
+    playCreeperBoom();
+    skyFlashAlpha = 0.28;
+    skyFlashColor = "#ff4a4a";
+    spawnParticleBurst(
+      r.left + r.width / 2 + 24,
+      r.top + r.height / 2,
+      ["#ff2a2a", "#ff8c00", "#ffd24d", "#ffffff", "#4d4d4d"],
+      64,
+      210,
+      160,
+      6
+    );
+    clearActorPoses(osa);
+    osa.classList.add("idle", "jumping");
+    setBubble(osa, "MON CIRCUIT !!");
+    clearActorPoses(witus);
+    witus.classList.add("idle", "shaking");
+    setBubble(witus, "Ça marche fort !");
+  }, 4750);
+
+  setTimeout(() => {
+    setBubble(osa, "");
+    setBubble(witus, "");
+    clearActorPoses(osa);
+    clearActorPoses(witus);
+    osa.classList.add("walking");
+    witus.classList.add("walking");
+    osa.style.transition = "transform 2s linear";
+    witus.style.transition = "transform 2s linear";
+    osa.style.transform = "translateX(-140px)";
+    witus.style.transform = `translateX(${fxWidth + 140}px)`;
+    setTimeout(() => {
+      osa.remove();
+      witus.remove();
+      rareActive = false;
+    }, 2100);
+  }, 7000);
+}
+
+// Mini tavern cheers between Elios_MC & Mahfaeraak!
+function triggerTavernBuild() {
+  if (!actorsLayer || rareActive) return;
+  rareActive = true;
+
+  const isMobile = fxWidth < 600;
+  const eliosX = Math.round(fxWidth * (isMobile ? 0.14 : 0.22));
+  const barX = eliosX + (isMobile ? 46 : 64);
+  const mahX = barX + (isMobile ? 64 : 84);
+
+  const elios = createSkinActorElement("Elios_MC", "./assets/elios_mc.png", "mc-hat-emerald");
+  elios.style.transition = "none";
+  elios.style.transform = "translateX(-120px)";
+  actorsLayer.appendChild(elios);
+
+  const barStage = document.createElement("div");
+  barStage.className = "rare-build-stage";
+  barStage.style.left = `${barX}px`;
+  actorsLayer.appendChild(barStage);
+
+  const mah = createSkinActorElement("Mahfaeraak", "./assets/mahfaeraak.png", "mc-hat-ruby");
+  mah.querySelector(".mc-rig")?.appendChild(
+    Object.assign(document.createElement("div"), { className: "mc-prop-beer" })
+  );
+  mah.style.transition = "none";
+  mah.style.transform = `translateX(${fxWidth + 120}px)`;
+  actorsLayer.appendChild(mah);
+
+  void elios.offsetWidth;
+  elios.style.transition = "transform 1.9s linear";
+  mah.style.transition = "transform 2.1s linear";
+  elios.classList.add("walking");
+  mah.classList.add("walking");
+  elios.style.transform = `translateX(${eliosX}px)`;
+  mah.style.transform = `translateX(${mahX}px)`;
+
+  const counterBlocks = [
+    [0, 0, "rb-wood"], [1, 0, "rb-wood"], [2, 0, "rb-wood"],
+    [0, 1, "rb-planks"], [1, 1, "rb-glow"], [2, 1, "rb-planks"]
+  ];
+
+  setTimeout(() => {
+    clearActorPoses(elios);
+    elios.classList.add("idle", "look-right", "building");
+    setBubble(elios, "Tiens, un bar express !");
+    counterBlocks.forEach(([col, row, cls], idx) => {
+      setTimeout(() => {
+        const blk = document.createElement("div");
+        blk.className = `rare-block ${cls}`;
+        blk.style.left = `${col * 16}px`;
+        blk.style.bottom = `${row * 16}px`;
+        barStage.appendChild(blk);
+        playBlockPlace();
+      }, idx * 170);
+    });
+  }, 1950);
+
+  setTimeout(() => {
+    clearActorPoses(elios);
+    elios.classList.add("idle", "look-right");
+    setBubble(elios, "Tu valides chef ?");
+    clearActorPoses(mah);
+    mah.classList.add("idle", "look-left", "serving");
+    setBubble(mah, "10/10 ! Pinte offerte !");
+    triggerGuardHop();
+  }, 3400);
+
+  setTimeout(() => {
+    setBubble(elios, "");
+    setBubble(mah, "");
+    clearActorPoses(elios);
+    clearActorPoses(mah);
+    elios.classList.add("walking");
+    mah.classList.add("walking");
+    elios.style.transition = "transform 2s linear";
+    mah.style.transition = "transform 2s linear";
+    elios.style.transform = "translateX(-140px)";
+    mah.style.transform = `translateX(${fxWidth + 140}px)`;
+    const rect = barStage.getBoundingClientRect();
+    spawnParticleBurst(rect.left + 24, rect.top - 16, ["#ffd24d", "#fff3b0", "#b5844e"], 22, 95, 70, 5);
+    barStage.remove();
+    setTimeout(() => {
+      elios.remove();
+      mah.remove();
+      rareActive = false;
+    }, 2100);
+  }, 6000);
+}
+
+// Witus1010 builds a GRANDIOSE medieval wall & castle (no TNT this time!)
+function triggerWitusCastle() {
+  if (!actorsLayer || rareActive) return;
+  rareActive = true;
+
+  const isMobile = fxWidth < 600;
+  const castleWidth = 176; // 11 cols * 16px
+  const castleX = Math.max(
+    Math.round(fxWidth * 0.44),
+    Math.round(fxWidth - castleWidth - (isMobile ? 12 : 44))
+  );
+  const witusStopX = Math.max(18, castleX - (isMobile ? 48 : 74));
+
+  const castle = document.createElement("div");
+  castle.className = "rare-build-stage";
+  castle.style.left = `${castleX}px`;
+  castle.style.width = `${castleWidth}px`;
+  if (isMobile) castle.style.transform = "scale(0.76)";
+  castle.style.transformOrigin = "bottom center";
+  actorsLayer.appendChild(castle);
+
+  const witus = createSkinActorElement("Witus1010", "./assets/witus1010.png", "mc-hat-sapphire");
+  witus.style.transition = "none";
+  witus.style.transform = `translateX(${fxWidth + 120}px)`;
+  actorsLayer.appendChild(witus);
+
+  void witus.offsetWidth;
+  witus.style.transition = "transform 2.0s linear";
+  witus.classList.add("walking");
+  witus.style.transform = `translateX(${witusStopX}px)`;
+
+  // 11-col x 8-row grandiose castle + crenelated battlement wall!
+  const blocks = [];
+  for (let row = 0; row < 4; row += 1) {
+    for (let col = 0; col <= 10; col += 1) {
+      let cls = row === 0 ? "rb-cobble" : "rb-stone";
+      // Gatehouse arch in the center
+      if (row <= 1 && (col === 4 || col === 5 || col === 6)) cls = "rb-wood";
+      if (row === 2 && col === 5) cls = "rb-iron";
+      if (row === 3 && (col === 2 || col === 8)) cls = "rb-glow";
+      blocks.push([col, row, cls]);
+    }
+  }
+  // Crenelations across the wall
+  [0, 2, 4, 6, 8, 10].forEach((col) => blocks.push([col, 4, "rb-stone"]));
+  // Twin corner watchtowers
+  [0, 1, 9, 10].forEach((col) => {
+    blocks.push([col, 4, "rb-stone"]);
+    blocks.push([col, 5, col === 0 || col === 10 ? "rb-stone" : "rb-glow"]);
+    blocks.push([col, 6, "rb-snow"]);
+  });
+  // Central keep tower + royal banners!
+  for (let col = 4; col <= 6; col += 1) {
+    blocks.push([col, 4, "rb-stone"]);
+    blocks.push([col, 5, col === 5 ? "rb-glass" : "rb-stone"]);
+    blocks.push([col, 6, "rb-stone"]);
+  }
+  blocks.push([4, 7, "rb-banner"], [5, 7, "rb-glow"], [6, 7, "rb-banner"]);
+  blocks.push([5, 8, "rb-banner"]);
+
+  setTimeout(() => {
+    clearActorPoses(witus);
+    witus.classList.add("idle", "look-right", "building");
+    setBubble(witus, "Cette fois je casse rien !");
+
+    // Build fast & dramatically layer by layer!
+    blocks.forEach(([col, row, cls], idx) => {
+      setTimeout(() => {
+        if (!castle.isConnected) return;
+        const blk = document.createElement("div");
+        blk.className = `rare-block ${cls}`;
+        blk.style.left = `${col * 16}px`;
+        blk.style.bottom = `${row * 16}px`;
+        castle.appendChild(blk);
+        if (idx % 3 === 0) playBlockPlace();
+      }, idx * 45);
+    });
+  }, 2050);
+
+  const builtAt = 2050 + blocks.length * 45 + 250;
+  setTimeout(() => {
+    clearActorPoses(witus);
+    witus.classList.add("idle", "look-right", "jumping");
+    setBubble(witus, "Une vraie muraille !");
+    triggerGuardHop();
+    const r = castle.getBoundingClientRect();
+    spawnParticleBurst(
+      r.left + r.width / 2,
+      r.top - 40,
+      ["#ffd24d", "#5cb8ff", "#eef5ff", "#ffffff"],
+      32,
+      140,
+      70,
+      5
+    );
+  }, builtAt);
+
+  setTimeout(() => {
+    setBubble(witus, "");
+    clearActorPoses(witus);
+    witus.classList.add("walking");
+    witus.style.transition = "transform 2.2s linear";
+    witus.style.transform = `translateX(${fxWidth + 160}px)`;
+    const r = castle.getBoundingClientRect();
+    spawnParticleBurst(
+      r.left + r.width / 2,
+      r.top - 40,
+      ["#7b7f8a", "#ffd24d", "#3d85d6", "#eef5ff"],
+      38,
+      160,
+      90,
+      6
+    );
+    castle.remove();
+    setTimeout(() => {
+      witus.remove();
+      rareActive = false;
+    }, 2300);
+  }, builtAt + 2600);
+}
+
+// Full 4-player squad helper: spawn all 4 legends spaced neatly across the ground!
+function spawnAllFourSquad() {
+  const isMobile = fxWidth < 600;
+  const slots = isMobile
+    ? [0.06, 0.28, 0.56, 0.78]
+    : [0.16, 0.36, 0.56, 0.76];
+  const entries = [
+    { key: "osamaitre", from: -120, slot: slots[0] },
+    { key: "elios", from: -200, slot: slots[1] },
+    { key: "mahfaeraak", from: fxWidth + 120, slot: slots[2] },
+    { key: "witus", from: fxWidth + 200, slot: slots[3] }
+  ];
+
+  return entries.map((e) => {
+    const info = CAST[e.key];
+    const el = createSkinActorElement(info.name, info.skin, info.hat);
+    if (info.prop === "beer") {
+      el.querySelector(".mc-rig")?.appendChild(
+        Object.assign(document.createElement("div"), { className: "mc-prop-beer" })
+      );
+    } else if (info.prop === "redstone") {
+      el.querySelector(".mc-rig")?.appendChild(
+        Object.assign(document.createElement("div"), { className: "mc-prop-redstone" })
+      );
+    }
+    el.style.transition = "none";
+    el.style.transform = `translateX(${e.from}px)`;
+    actorsLayer.appendChild(el);
+    return { key: e.key, el, targetX: Math.round(fxWidth * e.slot), from: e.from };
+  });
+}
+
+// 4-PLAYER SCENE 1: La Photo de Groupe 2027!
+function triggerSquadPhoto2027() {
+  if (!actorsLayer || rareActive) return;
+  rareActive = true;
+
+  const squad = spawnAllFourSquad();
+  const byKey = Object.fromEntries(squad.map((s) => [s.key, s.el]));
+
+  void actorsLayer.offsetWidth;
+  squad.forEach((s) => {
+    s.el.style.transition = "transform 2.2s linear";
+    s.el.classList.add("walking");
+    s.el.style.transform = `translateX(${s.targetX}px)`;
+  });
+
+  // Everyone arrives & poses (some silent, some talking!)
+  setTimeout(() => {
+    clearActorPoses(byKey.osamaitre);
+    byKey.osamaitre.classList.add("idle", "redstone");
+
+    clearActorPoses(byKey.elios);
+    byKey.elios.classList.add("idle", "waving");
+
+    clearActorPoses(byKey.mahfaeraak);
+    byKey.mahfaeraak.classList.add("idle", "serving");
+    setBubble(byKey.mahfaeraak, "Photo de groupe !");
+
+    clearActorPoses(byKey.witus);
+    byKey.witus.classList.add("idle", "waving-right");
+  }, 2250);
+
+  setTimeout(() => {
+    setBubble(byKey.mahfaeraak, "");
+    setBubble(byKey.witus, "Souriez les cubes !");
+    byKey.witus.classList.add("jumping");
+  }, 3800);
+
+  // Camera flash + fireworks salvo behind the whole squad!
+  setTimeout(() => {
+    playUnlockFanfare();
+    skyFlashAlpha = 0.65;
+    skyFlashColor = "#ffffff";
+    triggerFireworkSalvo(6);
+    squad.forEach((s) => {
+      s.el.classList.remove("jumping");
+      void s.el.offsetWidth;
+      s.el.classList.add("jumping");
+    });
+    setBubble(byKey.witus, "");
+    setBubble(byKey.elios, "Bonne année 2027 !");
+    showRareToast("Les 4 Portiers réunis pour 2027 !", 2800);
+  }, 4850);
+
+  // Walk happily offstage
+  setTimeout(() => {
+    squad.forEach((s) => {
+      setBubble(s.el, "");
+      clearActorPoses(s.el);
+      s.el.classList.add("walking");
+      s.el.style.transition = "transform 2.2s linear";
+      s.el.style.transform = `translateX(${s.from}px)`;
+    });
+    setTimeout(() => {
+      squad.forEach((s) => s.el.remove());
+      rareActive = false;
+    }, 2350);
+  }, 7500);
+}
+
+// 4-PLAYER SCENE 2: Tournée générale chez Paul!
+function triggerSquadToast() {
+  if (!actorsLayer || rareActive) return;
+  rareActive = true;
+
+  const squad = spawnAllFourSquad();
+  const byKey = Object.fromEntries(squad.map((s) => [s.key, s.el]));
+
+  const centerStage = document.createElement("div");
+  centerStage.className = "scene-prop-stage";
+  actorsLayer.appendChild(centerStage);
+
+  void actorsLayer.offsetWidth;
+  squad.forEach((s) => {
+    s.el.style.transition = "transform 2.1s linear";
+    s.el.classList.add("walking");
+    s.el.style.transform = `translateX(${s.targetX}px)`;
+  });
+
+  // Drop beer barrel & lantern right in the center!
+  setTimeout(() => {
+    [
+      [1, 0, "rb-barrel"],
+      [2, 0, "rb-barrel"],
+      [3, 0, "rb-barrel"],
+      [2, 1, "rb-glow"]
+    ].forEach(([c, r, cls], idx) => {
+      setTimeout(() => {
+        if (!centerStage.isConnected) return;
+        const b = document.createElement("div");
+        b.className = `rare-block ${cls}`;
+        b.style.left = `${c * 16 + 16}px`;
+        b.style.bottom = `${r * 16}px`;
+        centerStage.appendChild(b);
+        playBlockPlace();
+      }, idx * 140);
+    });
+
+    clearActorPoses(byKey.osamaitre);
+    byKey.osamaitre.classList.add("idle", "redstone");
+    clearActorPoses(byKey.elios);
+    byKey.elios.classList.add("idle", "building");
+    clearActorPoses(byKey.mahfaeraak);
+    byKey.mahfaeraak.classList.add("idle", "serving");
+    setBubble(byKey.mahfaeraak, "Tournée chez Paul !");
+    clearActorPoses(byKey.witus);
+    byKey.witus.classList.add("idle", "look-left");
+  }, 2150);
+
+  setTimeout(() => {
+    setBubble(byKey.mahfaeraak, "");
+    setBubble(byKey.witus, "J'fais rien péter promis");
+    byKey.witus.classList.add("jumping");
+  }, 3950);
+
+  setTimeout(() => {
+    setBubble(byKey.witus, "");
+    setBubble(byKey.mahfaeraak, "SANTÉ 2027 !!");
+    triggerFireworkSalvo(5);
+    const rect = centerStage.getBoundingClientRect();
+    spawnParticleBurst(
+      rect.left + rect.width / 2,
+      rect.top + rect.height - 24,
+      ["#ffd24d", "#fff6d6", "#ff8fab", "#57e389"],
+      34,
+      140,
+      90,
+      5
+    );
+    squad.forEach((s) => s.el.classList.add("jumping"));
+  }, 5450);
+
+  setTimeout(() => {
+    const rect = centerStage.getBoundingClientRect();
+    spawnParticleBurst(
+      rect.left + rect.width / 2,
+      rect.top + rect.height - 20,
+      ["#ffd24d", "#e09a24", "#eef5ff"],
+      20,
+      90,
+      80,
+      4
+    );
+    centerStage.remove();
+    squad.forEach((s) => {
+      setBubble(s.el, "");
+      clearActorPoses(s.el);
+      s.el.classList.add("walking");
+      s.el.style.transition = "transform 2.2s linear";
+      s.el.style.transform = `translateX(${s.from}px)`;
+    });
+    setTimeout(() => {
+      squad.forEach((s) => s.el.remove());
+      rareActive = false;
+    }, 2350);
+  }, 7700);
+}
+
+const GROUND_RARE_EVENTS = [
+  triggerSquadPhoto2027,
+  triggerWitusCastle,
+  triggerWitusMountain,
+  triggerSteampunkAirshipNuke,
+  triggerSquadToast,
+  triggerEliosBuild,
+  triggerTavernBuild,
+  triggerRedstoneTest,
   triggerRareCreeper,
-  triggerRareEnderman,
+  triggerRareEnderman
+];
+
+const SKY_RARE_EVENTS = [
   triggerShootingStar,
   triggerRareSleigh
 ];
 
-let lastRareIndex = -1;
-function scheduleNextRareEvent(delayMs) {
-  const wait = delayMs !== undefined ? delayMs : 14000 + Math.random() * 14000;
+let rareQueueIndex = 0;
+function triggerNextQueuedRareEvent() {
+  if (rareActive) {
+    setTimeout(runScene, 1200);
+    return;
+  }
+  const fn = GROUND_RARE_EVENTS[rareQueueIndex % GROUND_RARE_EVENTS.length];
+  rareQueueIndex += 1;
+  fn();
+  // Poll cleanly until the rare event releases rareActive, then launch the next dialogue duo!
+  const waitDone = setInterval(() => {
+    if (!rareActive) {
+      clearInterval(waitDone);
+      setTimeout(runScene, 900);
+    }
+  }, 450);
+}
+
+// Sky-only surprises (Shooting Star / Santa Sleigh) float freely across the sky!
+function scheduleSkySurprise(delayMs) {
+  const wait = delayMs !== undefined ? delayMs : 12000 + Math.random() * 14000;
   setTimeout(() => {
-    let idx = Math.floor(Math.random() * RARE_EVENTS.length);
-    if (idx === lastRareIndex) idx = (idx + 1) % RARE_EVENTS.length;
-    lastRareIndex = idx;
-    RARE_EVENTS[idx]();
-    scheduleNextRareEvent();
+    const fn = SKY_RARE_EVENTS[Math.floor(Math.random() * SKY_RARE_EVENTS.length)];
+    fn();
+    scheduleSkySurprise();
   }, wait);
 }
 
-// First surprise appears fairly soon so it's easy to spot!
-scheduleNextRareEvent(7500);
+// Start with a snappy dialogue scene OR epic event? Start with Steampunk Airship x Tactical Nuke right away!
+setTimeout(triggerNextQueuedRareEvent, 1600);
+scheduleSkySurprise(9000);

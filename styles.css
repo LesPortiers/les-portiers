@@ -333,7 +333,7 @@ button {
   align-items: center;
   text-align: center;
   padding: 0 20px;
-  margin-top: -11vh;
+  margin-top: -15vh;
   pointer-events: none;
 }
 
@@ -395,18 +395,6 @@ button {
     0 4px 0 rgba(0, 0, 0, 0.45),
     0 0 14px rgba(255, 200, 75, 0.16);
   overflow: hidden;
-}
-
-/* Subtle horizontal split line like a flip clock */
-.ny-tile::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 52%;
-  height: 2px;
-  background: rgba(0, 0, 0, 0.35);
-  pointer-events: none;
 }
 
 .ny-tile-sec {
@@ -709,7 +697,7 @@ button {
   bottom: 100%;
   height: 0;
   pointer-events: none;
-  z-index: 6;
+  z-index: 15;
 }
 
 .mc-actor {
@@ -749,7 +737,7 @@ button {
 
 .mc-bubble {
   position: absolute;
-  bottom: calc(100% + 4px);
+  bottom: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%) translateY(4px) scale(0.92);
   font-family: var(--pixel-font);
@@ -758,11 +746,12 @@ button {
   color: #1f1f1f;
   background: #fdfdf6;
   border: 2px solid #1f1f1f;
-  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.3);
-  padding: 5px 7px;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+  padding: 5px 8px;
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
+  z-index: 30;
   transition: opacity 0.16s ease, transform 0.16s ease;
 }
 
@@ -779,9 +768,28 @@ button {
   border-top: 5px solid #1f1f1f;
 }
 
+/* Keep long speech bubbles from clipping past screen edges on either side */
+.mc-actor-left .mc-bubble {
+  left: 0;
+  transform: translateX(-10%) translateY(4px) scale(0.92);
+}
+
+.mc-actor-left.talking .mc-bubble {
+  transform: translateX(-10%) translateY(0) scale(1);
+}
+
+.mc-actor-right .mc-bubble {
+  left: auto;
+  right: 0;
+  transform: translateX(10%) translateY(4px) scale(0.92);
+}
+
+.mc-actor-right.talking .mc-bubble {
+  transform: translateX(10%) translateY(0) scale(1);
+}
+
 .mc-actor.talking .mc-bubble {
   opacity: 1;
-  transform: translateX(-50%) translateY(0) scale(1);
 }
 
 .mc-rig {
@@ -940,6 +948,80 @@ button {
   animation: mcHeadShake 0.45s steps(2);
 }
 
+/* ---------- Signature Props: Mahfaeraak Beer & Osamaitre Redstone ---------- */
+.mc-prop-beer,
+.mc-prop-redstone {
+  position: absolute;
+  bottom: calc(10 * var(--px));
+  width: calc(5 * var(--px));
+  height: calc(6 * var(--px));
+  opacity: 0;
+  pointer-events: none;
+  z-index: 6;
+  transition: opacity 0.14s ease, transform 0.18s ease;
+}
+
+/* Foaming pixel beer mug for Mahfaeraak */
+.mc-prop-beer {
+  left: calc(-5 * var(--px));
+  background: #e09a24;
+  border: 2px solid #59330a;
+  box-shadow:
+    inset 0 calc(1.5 * var(--px)) 0 #fffdf2,
+    calc(-1.5 * var(--px)) calc(1.5 * var(--px)) 0 0 #d9d9d9;
+  transform: rotate(-10deg) translateY(4px);
+}
+
+.mc-actor.serving .mc-prop-beer {
+  opacity: 1;
+  transform: rotate(-6deg) translateY(-4px);
+  animation: beerCheers 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes beerCheers {
+  from { transform: rotate(-12deg) translateY(-2px); }
+  to { transform: rotate(8deg) translateY(-8px); }
+}
+
+/* Glowing Redstone torch / pulse for Osamaitre */
+.mc-prop-redstone {
+  right: calc(-5 * var(--px));
+  width: calc(3 * var(--px));
+  height: calc(7 * var(--px));
+  background: #6b4728;
+  border-top: calc(3 * var(--px)) solid #ff2a2a;
+  box-shadow: 0 calc(-3 * var(--px)) 10px rgba(255, 42, 42, 0.85);
+  transform: translateY(4px);
+}
+
+.mc-actor.redstone .mc-prop-redstone {
+  opacity: 1;
+  animation: redstonePulse 0.35s steps(2) infinite;
+}
+
+@keyframes redstonePulse {
+  0% {
+    transform: translateY(-2px);
+    box-shadow: 0 calc(-3 * var(--px)) 8px rgba(255, 30, 30, 0.6);
+  }
+  50% {
+    transform: translateY(-6px);
+    box-shadow: 0 calc(-3 * var(--px)) 18px rgba(255, 90, 60, 1);
+  }
+  100% {
+    transform: translateY(-2px);
+    box-shadow: 0 calc(-3 * var(--px)) 8px rgba(255, 30, 30, 0.6);
+  }
+}
+
+.mc-actor.serving .mc-arm-r {
+  animation: mcWaveR 0.36s ease-in-out infinite alternate;
+}
+
+.mc-actor.redstone .mc-arm-l {
+  animation: mcBuildSwing 0.28s ease-in-out infinite alternate;
+}
+
 @keyframes mcWalkBob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-4px); }
@@ -1048,6 +1130,247 @@ button {
   60% { transform: translate(-5px, -3px); }
   80% { transform: translate(4px, 3px); }
   100% { transform: translate(0, 0); }
+}
+
+.mc-hat-emerald {
+  --hat-main: #57e389;
+  --hat-stripe: #ffd24d;
+}
+
+.mc-hat-sapphire {
+  --hat-main: #5cb8ff;
+  --hat-stripe: #ff8fab;
+}
+
+/* Arm-swing building pose */
+.mc-actor.building .mc-arm-r {
+  animation: mcBuildSwing 0.28s ease-in-out infinite alternate;
+}
+
+@keyframes mcBuildSwing {
+  from { transform: rotate(-35deg); }
+  to { transform: rotate(-105deg); }
+}
+
+/* Pixel Build Structure (Elios_MC) & Mini Mountain (Witus1010) */
+.rare-build-stage {
+  position: absolute;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 5;
+  image-rendering: pixelated;
+}
+
+.rare-block {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.25), inset -2px -2px 0 rgba(0, 0, 0, 0.28);
+  animation: blockPopIn 0.16s steps(3);
+}
+
+.rb-stone { background: #7b7f8a; }
+.rb-cobble { background: #656973; }
+.rb-wood { background: #9c6c3b; }
+.rb-planks { background: #b5844e; }
+.rb-snow { background: #eef5ff; }
+.rb-glass {
+  background: #87d2ff;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.65), 0 0 8px rgba(255, 224, 120, 0.65);
+}
+.rb-glow {
+  background: #ffe075;
+  box-shadow: inset 2px 2px 0 #fff7c9, 0 0 12px rgba(255, 220, 100, 0.85);
+}
+.rb-tnt {
+  background: #d94136;
+  box-shadow: inset 0 5px 0 #d94136, inset 0 11px 0 #f4f4f4, 0 0 0 1px #52130e;
+  animation: tntFlash 0.22s steps(2) infinite;
+}
+
+@keyframes blockPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tntFlash {
+  0% { filter: brightness(1); }
+  50% { filter: brightness(2.6) contrast(1.2); }
+  100% { filter: brightness(1); }
+}
+
+.rb-ore-diamond {
+  background: #5c6370;
+  box-shadow:
+    inset 3px 3px 0 #5be5ff,
+    inset -4px -4px 0 #3f444f,
+    0 0 6px rgba(91, 229, 255, 0.55);
+}
+
+.rb-bedrock { background: #34363d; }
+
+.rare-mountain {
+  position: absolute;
+  bottom: 0;
+  width: 304px;
+  height: 224px;
+  pointer-events: none;
+  z-index: 5;
+  animation: mountainRise 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: bottom center;
+}
+
+@media (max-width: 600px) {
+  .rare-mountain {
+    transform: scale(0.68);
+  }
+}
+
+.world.mega-boom {
+  animation: worldMegaBoom 1.15s steps(10);
+}
+
+@keyframes worldMegaBoom {
+  0% { transform: translate(0, 0); }
+  10% { transform: translate(-14px, 10px); }
+  20% { transform: translate(14px, -9px); }
+  30% { transform: translate(-12px, -8px); }
+  40% { transform: translate(11px, 9px); }
+  50% { transform: translate(-9px, 7px); }
+  60% { transform: translate(8px, -6px); }
+  70% { transform: translate(-6px, -4px); }
+  80% { transform: translate(4px, 4px); }
+  90% { transform: translate(-2px, -2px); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes mountainRise {
+  from {
+    opacity: 0;
+    transform: translateY(36px) scaleY(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+  }
+}
+
+/* Tactical Nuke Alert Overlay */
+.nuke-alert-banner {
+  position: fixed;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 10px 18px;
+  background: rgba(155, 16, 16, 0.92);
+  border: 3px solid #ffdd57;
+  box-shadow:
+    0 0 24px rgba(255, 45, 45, 0.85),
+    0 4px 0 rgba(0, 0, 0, 0.55);
+  color: #fff6c2;
+  font-family: var(--pixel-font);
+  font-size: clamp(0.48rem, 1.4vw, 0.72rem);
+  letter-spacing: 0.08em;
+  text-shadow: 2px 2px 0 #3b0000;
+  pointer-events: none;
+  white-space: nowrap;
+  animation: nukeBannerPulse 0.34s steps(2) infinite;
+}
+
+@keyframes nukeBannerPulse {
+  0% {
+    background: rgba(155, 16, 16, 0.92);
+    border-color: #ffdd57;
+    transform: translateX(-50%) scale(1);
+  }
+  50% {
+    background: rgba(255, 62, 24, 0.96);
+    border-color: #ffffff;
+    transform: translateX(-50%) scale(1.04);
+  }
+  100% {
+    background: rgba(155, 16, 16, 0.92);
+    border-color: #ffdd57;
+    transform: translateX(-50%) scale(1);
+  }
+}
+
+.nuke-whiteout {
+  position: fixed;
+  inset: 0;
+  z-index: 28;
+  background: radial-gradient(circle at center, #ffffff 0%, #fff4b8 48%, #ff9d2e 100%);
+  pointer-events: none;
+  animation: nukeWhiteout 1.65s ease-out forwards;
+}
+
+@keyframes nukeWhiteout {
+  0% { opacity: 0; }
+  8% { opacity: 1; }
+  26% { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+
+.world.nuke-alarm {
+  box-shadow: inset 0 0 110px rgba(255, 30, 30, 0.55);
+}
+
+/* Inline Stage Prop Showcase (shows what the duo is talking about!) */
+.scene-prop-stage {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 112px;
+  height: 96px;
+  pointer-events: none;
+  z-index: 12;
+  image-rendering: pixelated;
+}
+
+.rb-obsidian {
+  background: #1b122b;
+  box-shadow: inset 2px 2px 0 #3f2b66, inset -2px -2px 0 #0e0917;
+}
+
+.rb-redstone {
+  background: #ff2a2a;
+  height: 6px !important;
+  box-shadow: 0 0 10px rgba(255, 42, 42, 0.95);
+  animation: redstonePulse 0.35s steps(2) infinite;
+}
+
+.rb-lamp {
+  background: #c97f26;
+  box-shadow: inset 2px 2px 0 #ffe270, 0 0 14px rgba(255, 200, 75, 0.9);
+  animation: bulbGlow 0.45s steps(2) infinite alternate;
+}
+
+.rb-barrel {
+  background: #7c4f28;
+  box-shadow: inset 0 4px 0 #3a3a42, inset 0 -4px 0 #3a3a42, 0 0 0 1px #2e1b0b;
+}
+
+.rb-copper {
+  background: #c77640;
+  box-shadow: inset 2px 2px 0 #e69d67, inset -2px -2px 0 #8a4920;
+}
+
+.rb-banner {
+  background: #3d85d6;
+  box-shadow: inset 0 4px 0 #ffd24d, inset -2px -2px 0 #1c4c85;
+}
+
+.rb-iron {
+  background: #c7ced9;
+  box-shadow: inset 2px 2px 0 #f2f6ff, inset -2px -2px 0 #7b8291;
 }
 
 /* ---------- Rare Event Entities ---------- */
