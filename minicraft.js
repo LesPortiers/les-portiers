@@ -749,14 +749,20 @@ function performPlace() {
   if (horizOverlap && vertOverlap) {
     // Allow effortless jump-pillaring: as long as the block is at foot/knee level
     // and there is headroom above it, lift the player cleanly on top.
-    const isFootLevel = ny <= Math.floor(playerPos.y + 0.99);
+    const isFootLevel = ny <= Math.floor(playerPos.y + 1.0);
     const stepY = ny + 1.001;
     if (isFootLevel && !collidesAt(playerPos.x, stepY, playerPos.z)) {
       playerPos.y = stepY;
+      // Keep vertical velocity smooth so block #1 feels identical to blocks #2, #3, #4
       if (playerVel.y < 0) {
         playerVel.y = 0;
         onGround = true;
+      } else {
+        playerVel.y = Math.min(playerVel.y, 3.2);
+        onGround = false;
       }
+      camera.position.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
+      camera.updateMatrixWorld();
     } else {
       return false;
     }
