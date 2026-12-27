@@ -699,6 +699,76 @@ function getHit() {
   return hits.length > 0 ? hits[0] : null;
 }
 
+const mouseButtonsDown = new Set();
+let actionCooldown = 0;
+let shiftHeld = false;
+const PLACE_REPEAT_DELAY = 0.18;
+const BREAK_REPEAT_DELAY = 0.22;
+
+function performBreak() {
+  const hit = getHit();
+  if (!hit) return false;
+  const { x, y, z, blockId } = hit.object.userData;
+  if (blockId === BEDROCK) return false;
+  setBlock(x, y, z, AIR);
+  spawnParticles(x, y, z, blockId);
+  brokenCount += 1;
+  // Map wood logs to planks if broken so player can always place them
+  const creditId = blockId === WOOD ? PLANKS : blockId;
+  inventory[creditId] = (inventory[creditId] || 0) + 1;
+  updateHud();
+  return true;
+}
+
+function performPlace() {
+  const hit = getHit();
+  if (!hit) return false;
+  const { x, y, z } = hit.object.userData;
+
+  const selectedItem = HOTBAR_ITEMS[selectedSlot];
+  const have = inventory[selectedItem.id] || 0;
+  if (have <= 0) return false;
+
+  const n = hit.face.normal;
+  const nx = x + Math.round(n.x);
+  const ny = y + Math.round(n.y);
+  const nz = z + Math.round(n.z);
+  if (!inBounds(nx, ny, nz) || getBlock(nx, ny, nz) !== AIR) return false;
+
+  // Check horizontal/vertical overlap with player
+  const eps = 0.06;
+  const horizOverlap =
+    playerPos.x + PLAYER_RADIUS - eps > nx &&
+    playerPos.x - PLAYER_RADIUS + eps < nx + 1 &&
+    playerPos.z + PLAYER_RADIUS - eps > nz &&
+    playerPos.z - PLAYER_RADIUS + eps < nz + 1;
+  const vertOverlap =
+    playerPos.y + PLAYER_HEIGHT - eps > ny &&
+    playerPos.y + eps < ny + 1;
+
+  if (horizOverlap && vertOverlap) {
+    // Allow effortless jump-pillaring: as long as the block is at foot/knee level
+    // and there is headroom above it, lift the player cleanly on top.
+    const isFootLevel = ny <= Math.floor(playerPos.y + 0.99);
+    const stepY = ny + 1.001;
+    if (isFootLevel && !collidesAt(playerPos.x, stepY, playerPos.z)) {
+      playerPos.y = stepY;
+      if (playerVel.y < 0) {
+        playerVel.y = 0;
+        onGround = true;
+      }
+    } else {
+      return false;
+    }
+  }
+
+  setBlock(nx, ny, nz, selectedItem.id);
+  inventory[selectedItem.id] = have - 1;
+  placedCount += 1;
+  updateHud();
+  return true;
+}
+
 function onMouseDown(e) {
   if (!running) return;
   if (!pointerLocked) {
@@ -706,63 +776,15 @@ function onMouseDown(e) {
     return;
   }
 
-  const hit = getHit();
-  if (!hit) return;
+  shiftHeld = e.shiftKey;
+  mouseButtonsDown.add(e.button);
 
-  const { x, y, z, blockId } = hit.object.userData;
-
-  if (e.button === 0 && !e.shiftKey) {
-    // Break block -> +1 in inventory counter!
-    if (blockId === BEDROCK) return;
-    setBlock(x, y, z, AIR);
-    spawnParticles(x, y, z, blockId);
-    brokenCount += 1;
-    // Map wood logs to planks if broken so player can always place them
-    const creditId = blockId === WOOD ? PLANKS : blockId;
-    inventory[creditId] = (inventory[creditId] || 0) + 1;
-    updateHud();
-  } else if (e.button === 2 || (e.button === 0 && e.shiftKey)) {
-    // Place selected block -> -1 in inventory counter!
-    const selectedItem = HOTBAR_ITEMS[selectedSlot];
-    const have = inventory[selectedItem.id] || 0;
-    if (have <= 0) return;
-
-    const n = hit.face.normal;
-    const nx = x + Math.round(n.x);
-    const ny = y + Math.round(n.y);
-    const nz = z + Math.round(n.z);
-    if (!inBounds(nx, ny, nz) || getBlock(nx, ny, nz) !== AIR) return;
-
-    // Place blocks smoothly even right under the player's feet (pillaring / towering!)
-    const eps = 0.08;
-    const horizOverlap =
-      playerPos.x + PLAYER_RADIUS - eps > nx &&
-      playerPos.x - PLAYER_RADIUS + eps < nx + 1 &&
-      playerPos.z + PLAYER_RADIUS - eps > nz &&
-      playerPos.z - PLAYER_RADIUS + eps < nz + 1;
-    const vertOverlap =
-      playerPos.y + PLAYER_HEIGHT - eps > ny &&
-      playerPos.y + eps < ny + 1;
-
-    if (horizOverlap && vertOverlap) {
-      const feetPenetration = ny + 1 - playerPos.y;
-      const canStepUp =
-        feetPenetration > 0 &&
-        feetPenetration <= 0.72 &&
-        !collidesAt(playerPos.x, ny + 1.001, playerPos.z);
-      if (canStepUp) {
-        playerPos.y = ny + 1.001;
-        playerVel.y = Math.max(0, playerVel.y);
-        onGround = true;
-      } else {
-        return;
-      }
-    }
-
-    setBlock(nx, ny, nz, selectedItem.id);
-    inventory[selectedItem.id] = have - 1;
-    placedCount += 1;
-    updateHud();
+  if (e.button === 2 || (e.button === 0 && e.shiftKey)) {
+    performPlace();
+    actionCooldown = PLACE_REPEAT_DELAY;
+  } else if (e.button === 0) {
+    performBreak();
+    actionCooldown = BREAK_REPEAT_DELAY;
   }
 }
 
@@ -859,6 +881,20 @@ function update(dt) {
     highlightMesh.visible = false;
   }
 
+  // Hold-to-repeat place/break while mouse button is held down
+  if (actionCooldown > 0) {
+    actionCooldown = Math.max(0, actionCooldown - dt);
+  }
+  if (pointerLocked && actionCooldown <= 0) {
+    if (mouseButtonsDown.has(2) || (mouseButtonsDown.has(0) && shiftHeld)) {
+      if (performPlace()) actionCooldown = PLACE_REPEAT_DELAY;
+      else actionCooldown = 0.05;
+    } else if (mouseButtonsDown.has(0)) {
+      if (performBreak()) actionCooldown = BREAK_REPEAT_DELAY;
+      else actionCooldown = 0.05;
+    }
+  }
+
   // Animate GLSL waving leaves shader
   leafUniforms.uTime.value += dt;
 
@@ -943,7 +979,19 @@ document.addEventListener("pointerlockchange", () => {
   }
   if (!pointerLocked) {
     keys.clear();
+    mouseButtonsDown.clear();
+    shiftHeld = false;
   }
+});
+
+window.addEventListener("mouseup", (e) => {
+  mouseButtonsDown.delete(e.button);
+});
+
+window.addEventListener("blur", () => {
+  keys.clear();
+  mouseButtonsDown.clear();
+  shiftHeld = false;
 });
 
 document.addEventListener("mousemove", (e) => {
@@ -958,6 +1006,7 @@ document.addEventListener("mousemove", (e) => {
 
 window.addEventListener("keydown", (e) => {
   if (!running) return;
+  if (e.key === "Shift") shiftHeld = true;
   if (e.code === "KeyR" && pointerLocked) {
     generateWorld();
     return;
@@ -982,6 +1031,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 window.addEventListener("keyup", (e) => {
+  if (e.key === "Shift") shiftHeld = false;
   keys.delete(e.code);
 });
 
