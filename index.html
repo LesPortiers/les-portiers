@@ -59,10 +59,36 @@
 
     <!-- Centerpiece Title Area -->
     <header class="hero">
-      <div class="ny-badge" id="nyCountdown" aria-live="polite">
-        <span class="ny-badge-star" aria-hidden="true">★</span>
-        <span class="ny-badge-text" id="nyCountdownText">NOUVEL AN 2027</span>
-        <span class="ny-badge-star" aria-hidden="true">★</span>
+      <div class="ny-countdown-wrap" id="nyCountdown" aria-live="polite">
+        <div class="ny-countdown-label">
+          <span class="ny-badge-star" aria-hidden="true">★</span>
+          <span id="nyCountdownTitle">NOUVEL AN 2027 · CHEZ PAUL</span>
+          <span class="ny-badge-star" aria-hidden="true">★</span>
+        </div>
+        <div class="ny-tiles" id="nyTiles">
+          <div class="ny-tile">
+            <span class="ny-num" id="cdDays">00</span>
+            <span class="ny-unit">JOURS</span>
+          </div>
+          <span class="ny-sep" aria-hidden="true">:</span>
+          <div class="ny-tile">
+            <span class="ny-num" id="cdHours">00</span>
+            <span class="ny-unit">HEURES</span>
+          </div>
+          <span class="ny-sep" aria-hidden="true">:</span>
+          <div class="ny-tile">
+            <span class="ny-num" id="cdMins">00</span>
+            <span class="ny-unit">MIN</span>
+          </div>
+          <span class="ny-sep" aria-hidden="true">:</span>
+          <div class="ny-tile ny-tile-sec">
+            <span class="ny-num" id="cdSecs">00</span>
+            <span class="ny-unit">SEC</span>
+          </div>
+        </div>
+        <div class="ny-celebrate-banner" id="nyCelebrateBanner" hidden>
+          ★ BONNE ANNÉE 2027 ! ★
+        </div>
       </div>
 
       <div class="logo-wrap">

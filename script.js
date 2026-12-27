@@ -1,8 +1,11 @@
 const splashes = [
+  "Le nouvel an c'est chez Paul !",
+  "RDV chez Paul le 31 !",
   "Bonne année 2027 !",
+  "Merci Paul pour l'accueil !",
   "3... 2... 1... !",
   "Vive les portiers !",
-  "Feux d'artifice !",
+  "Chez Paul c'est légendaire !",
   "Champagne cubique !",
   "On garde la porte en 2027 !",
   "Clique dans le ciel !",
@@ -10,9 +13,10 @@ const splashes = [
 ];
 
 const replies = [
+  "Toc toc... Le nouvel an c'est chez Paul !",
+  "Paul a déjà mis les verres au frais !",
   "Toc toc... Bonne année 2027 !",
   "Les portiers tirent des feux d'artifice !",
-  "Reviens fêter minuit sur lesportiers.fr.",
   "Même au réveillon, on garde la porte !"
 ];
 
@@ -488,6 +492,12 @@ function triggerGuardHop() {
 
 const dialogueSets = [
   [
+    { who: "left", text: "On fait ça où ?", pose: "waving" },
+    { who: "right", text: "Chez Paul !", pose: "jumping" },
+    { who: "left", text: "T'as ramené les verres ?", pose: "look-right" },
+    { who: "right", text: "Et les feux !", pose: "jumping" }
+  ],
+  [
     { who: "left", text: "Bonne année 2027 !", pose: "waving" },
     { who: "right", text: "T'as le champagne ?", pose: "jumping" },
     { who: "left", text: "J'ai que des blocs...", pose: "shaking" },
@@ -496,14 +506,14 @@ const dialogueSets = [
   [
     { who: "right", text: "Mate les feux !", pose: "waving-right" },
     { who: "left", text: "Trop beau le ciel !", pose: "idle" },
-    { who: "right", text: "On ferme pas ce soir ?", pose: "look-left" },
-    { who: "left", text: "Jamais au Nouvel An !", pose: "jumping" }
+    { who: "right", text: "On va chez Paul ?", pose: "look-left" },
+    { who: "left", text: "Toujours chez Paul !", pose: "jumping" }
   ],
   [
     { who: "left", text: "3... 2... 1... !", pose: "jumping" },
     { who: "right", text: "Bonne année à tous !", pose: "waving-right" },
     { who: "left", text: "Longue vie aux portiers !", pose: "waving" },
-    { who: "right", text: "Et à la porte !", pose: "shaking" }
+    { who: "right", text: "Et merci Paul !", pose: "jumping" }
   ]
 ];
 
@@ -696,21 +706,39 @@ function initGarland() {
   container.appendChild(frag);
 }
 
-/* ---------- New Year 2027 Countdown Badge ---------- */
-const countdownBadge = document.getElementById("nyCountdown");
-const countdownText = document.getElementById("nyCountdownText");
+/* ---------- New Year 2027 Pixel Tile Countdown ---------- */
+const countdownWrap = document.getElementById("nyCountdown");
+const countdownTitle = document.getElementById("nyCountdownTitle");
+const tilesEl = document.getElementById("nyTiles");
+const celebrateBanner = document.getElementById("nyCelebrateBanner");
+const cdDays = document.getElementById("cdDays");
+const cdHours = document.getElementById("cdHours");
+const cdMins = document.getElementById("cdMins");
+const cdSecs = document.getElementById("cdSecs");
 const targetNewYear = new Date(2027, 0, 1, 0, 0, 0).getTime();
 
 function pad2(n) {
   return String(n).padStart(2, "0");
 }
 
+function setTileValue(el, value) {
+  if (!el) return;
+  if (el.textContent !== value) {
+    el.textContent = value;
+    el.classList.remove("tick");
+    void el.offsetWidth;
+    el.classList.add("tick");
+  }
+}
+
 function updateCountdown() {
-  if (!countdownText || !countdownBadge) return;
+  if (!countdownWrap) return;
   const diff = targetNewYear - Date.now();
   if (diff <= 0) {
-    countdownText.textContent = "BONNE ANNÉE 2027 !";
-    countdownBadge.classList.add("celebrating");
+    countdownWrap.classList.add("celebrating");
+    if (tilesEl) tilesEl.hidden = true;
+    if (celebrateBanner) celebrateBanner.hidden = false;
+    if (countdownTitle) countdownTitle.textContent = "C'EST LA FÊTE CHEZ PAUL !";
     return;
   }
   const totalSec = Math.floor(diff / 1000);
@@ -718,12 +746,14 @@ function updateCountdown() {
   const hours = Math.floor((totalSec % 86400) / 3600);
   const mins = Math.floor((totalSec % 3600) / 60);
   const secs = totalSec % 60;
-  countdownBadge.classList.remove("celebrating");
-  if (days > 0) {
-    countdownText.textContent = `2027 DANS J-${days} · ${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
-  } else {
-    countdownText.textContent = `2027 DANS ${pad2(hours)}:${pad2(mins)}:${pad2(secs)}`;
-  }
+
+  countdownWrap.classList.remove("celebrating");
+  if (tilesEl) tilesEl.hidden = false;
+  if (celebrateBanner) celebrateBanner.hidden = true;
+  setTileValue(cdDays, pad2(days));
+  setTileValue(cdHours, pad2(hours));
+  setTileValue(cdMins, pad2(mins));
+  setTileValue(cdSecs, pad2(secs));
 }
 
 /* ---------- Interactive Pixel Fireworks & Snow Engine ---------- */
