@@ -861,7 +861,16 @@ window.addEventListener("keydown", (e) => {
     generateWorld();
     return;
   }
+  if (e.code && (e.code.startsWith("Digit") || e.code.startsWith("Numpad"))) {
+    const n = Number(e.code.slice(-1));
+    if (n >= 1 && n <= HOTBAR_ITEMS.length) {
+      e.preventDefault();
+      selectSlot(n - 1);
+      return;
+    }
+  }
   if (e.key >= "1" && e.key <= String(HOTBAR_ITEMS.length)) {
+    e.preventDefault();
     selectSlot(Number(e.key) - 1);
     return;
   }
