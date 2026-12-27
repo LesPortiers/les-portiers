@@ -151,23 +151,34 @@
     </footer>
   </div>
 
-  <!-- Secret Mini Minecraft 2D Demo (unlocks after 20 knocks!) -->
-  <div class="mc-game-overlay" id="mcGameOverlay" hidden role="dialog" aria-label="Mini Minecraft">
-    <canvas id="mcGameCanvas" class="mc-game-canvas"></canvas>
+  <!-- Secret Mini Minecraft 3D Demo (unlocks after 20 knocks!) -->
+  <div class="mc-game-overlay" id="mcGameOverlay" hidden role="dialog" aria-label="Mini Minecraft 3D">
+    <div id="mcGameCanvasWrap" class="mc-game-canvas-wrap"></div>
+    <div class="mc-crosshair" aria-hidden="true">+</div>
     <div class="mc-game-hud-top">
-      <div class="mc-game-help">
-        Q/D ou ←/→ Bouger · Espace Sauter · Clic G Casser · Clic D Poser · 1-7 Bloc
+      <div class="mc-hud-left">
+        <div class="mc-game-stats" id="mcStats">Cassés: 0  ·  Posés: 0</div>
+        <div class="mc-game-help">
+          ZQSD / WASD Bouger · Espace Sauter · Clic G Casser (+1) · Clic D Poser (-1) · 1-7 Bloc · ESC Pause
+        </div>
       </div>
       <div class="mc-game-actions">
-        <button type="button" class="mc-mini-btn" id="mcGameSkinBtn">Skin: Osamaitre</button>
         <button type="button" class="mc-mini-btn" id="mcGameResetBtn">Régénérer</button>
         <button type="button" class="mc-mini-btn mc-mini-btn-close" id="mcGameClose">Retour</button>
       </div>
     </div>
     <div class="mc-hotbar" id="mcHotbar" aria-label="Barre de blocs"></div>
+    <div class="mc-pause-overlay" id="mcPauseOverlay">
+      <div class="mc-pause-card">
+        <h2 class="mc-pause-title">DERRIÈRE LA PORTE</h2>
+        <p class="mc-pause-sub">Mini démo Minecraft 3D</p>
+        <button type="button" class="mc-btn" id="mcResumeBtn">Jouer</button>
+        <button type="button" class="mc-mini-btn mc-mini-btn-close" id="mcQuitBtn">Retour à l'accueil</button>
+      </div>
+    </div>
   </div>
 
   <script src="./script.js"></script>
-  <script src="./minicraft.js"></script>
+  <script type="module" src="./minicraft.js"></script>
 </body>
 </html>
