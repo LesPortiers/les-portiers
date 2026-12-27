@@ -1183,27 +1183,68 @@ function applySkinToAvatar(avatar, name) {
   if (avatar.skinUrl === url) return;
   avatar.skinUrl = url;
 
+  const faceMat = (img, sx, sy, sw, sh, flipX = false, ox = null, oy = null) =>
+    new THREE.MeshLambertMaterial({
+      map: cropPartTex(img, sx, sy, sw, sh, flipX, ox !== null ? [ox, oy] : null)
+    });
+
+  // Three.js BoxGeometry material order: [+x right, -x left, +y top, -y bottom, +z front, -z back]
+  const applyBox = (img, bx, by, w, h, d, hasOverlay, ox = 0, oy = 0, mirror = false) => {
+    const o = (dx, dy) => (hasOverlay ? [ox + dx, oy + dy] : [null, null]);
+    const rightUV = [bx + d + w, by + d, d, h]; // +x side
+    const leftUV = [bx, by + d, d, h];          // -x side
+    const topUV = [bx + d, by, w, d];           // +y top
+    const botUV = [bx + d + w, by, w, d];       // -y bottom
+    const frontUV = [bx + d, by + d, w, h];     // +z front
+    const backUV = [bx + d + w + d, by + d, w, h]; // -z back
+
+    if (mirror) {
+      // Legacy 64x32 mirrored left arm / leg: swap +x/-x and flip horizontally
+      return [
+        faceMat(img, ...leftUV, true),
+        faceMat(img, ...rightUV, true),
+        faceMat(img, ...topUV, true),
+        faceMat(img, ...botUV, true),
+        faceMat(img, ...frontUV, true),
+        faceMat(img, ...backUV, true)
+      ];
+    }
+
+    const rO = o(d + w, d);
+    const lO = o(0, d);
+    const tO = o(d, 0);
+    const bO = o(d + w, 0);
+    const fO = o(d, d);
+    const bkO = o(d + w + d, d);
+
+    return [
+      faceMat(img, ...rightUV, false, rO[0], rO[1]),
+      faceMat(img, ...leftUV, false, lO[0], lO[1]),
+      faceMat(img, ...topUV, false, tO[0], tO[1]),
+      faceMat(img, ...botUV, false, bO[0], bO[1]),
+      faceMat(img, ...frontUV, false, fO[0], fO[1]),
+      faceMat(img, ...backUV, false, bkO[0], bkO[1])
+    ];
+  };
+
   const applyImg = (img) => {
     const isModern = img.naturalHeight >= 64;
-    const setMat = (mesh, tex) => {
-      mesh.material = new THREE.MeshLambertMaterial({ map: tex });
-    };
-    setMat(avatar.head, cropPartTex(img, 8, 8, 8, 8, false, [40, 8]));
-    setMat(avatar.torso, cropPartTex(img, 20, 20, 8, 12, false, isModern ? [20, 36] : null));
-    setMat(avatar.armR, cropPartTex(img, 44, 20, 4, 12, false, isModern ? [44, 36] : null));
-    setMat(
-      avatar.armL,
-      isModern
-        ? cropPartTex(img, 36, 52, 4, 12, false, [52, 52])
-        : cropPartTex(img, 44, 20, 4, 12, true, null)
-    );
-    setMat(avatar.legR, cropPartTex(img, 4, 20, 4, 12, false, isModern ? [4, 36] : null));
-    setMat(
-      avatar.legL,
-      isModern
-        ? cropPartTex(img, 20, 52, 4, 12, false, [4, 52])
-        : cropPartTex(img, 4, 20, 4, 12, true, null)
-    );
+    // Head (8x8x8): base (0,0), hat overlay (32,0)
+    avatar.head.material = applyBox(img, 0, 0, 8, 8, 8, true, 32, 0);
+    // Torso (8x12x4): base (16,16), jacket overlay (16,32)
+    avatar.torso.material = applyBox(img, 16, 16, 8, 12, 4, isModern, 16, 32);
+    // Right arm (4x12x4): base (40,16), sleeve overlay (40,32)
+    avatar.armR.material = applyBox(img, 40, 16, 4, 12, 4, isModern, 40, 32);
+    // Left arm (4x12x4): modern (32,48) + overlay (48,48), legacy mirrors right arm
+    avatar.armL.material = isModern
+      ? applyBox(img, 32, 48, 4, 12, 4, true, 48, 48)
+      : applyBox(img, 40, 16, 4, 12, 4, false, 0, 0, true);
+    // Right leg (4x12x4): base (0,16), pants overlay (0,32)
+    avatar.legR.material = applyBox(img, 0, 16, 4, 12, 4, isModern, 0, 32);
+    // Left leg (4x12x4): modern (16,48) + overlay (0,48), legacy mirrors right leg
+    avatar.legL.material = isModern
+      ? applyBox(img, 16, 48, 4, 12, 4, true, 0, 48)
+      : applyBox(img, 0, 16, 4, 12, 4, false, 0, 0, true);
   };
 
   if (skinCache.has(url)) {
