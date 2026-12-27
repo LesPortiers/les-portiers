@@ -423,11 +423,18 @@ function setBlock(x, y, z, id, updateNeighbors = true, broadcast = false) {
   }
 }
 
+let pendingWorldSnapshot = null;
+
 function applyWorldSnapshot(arr) {
-  if (!initialized || !arr || arr.length !== worldData.length) return;
+  if (!arr || arr.length !== worldData.length) return;
+  if (!initialized) {
+    pendingWorldSnapshot = arr;
+    return;
+  }
   for (let i = 0; i < worldData.length; i++) {
     worldData[i] = arr[i];
   }
+  pendingWorldSnapshot = null;
   rebuildInstances();
 }
 
@@ -721,6 +728,9 @@ function initThree() {
   scene.add(highlightMesh);
 
   generateWorld();
+  if (pendingWorldSnapshot) {
+    applyWorldSnapshot(pendingWorldSnapshot);
+  }
   buildHotbar();
 
   // Pointer lock click handler

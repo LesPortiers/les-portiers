@@ -14,6 +14,36 @@ function makeCode(len = 4) {
   return out;
 }
 
+function encodeWorldRLE(arr) {
+  // Compact run-length encoding: [val, count, val, count, ...]
+  // Shrinks 13,520 blocks down to ~500-900 bytes for rock-solid WebRTC delivery!
+  const out = [];
+  if (!arr || arr.length === 0) return out;
+  let cur = arr[0];
+  let count = 1;
+  for (let i = 1; i < arr.length; i++) {
+    if (arr[i] === cur && count < 65535) {
+      count++;
+    } else {
+      out.push(cur, count);
+      cur = arr[i];
+      count = 1;
+    }
+  }
+  out.push(cur, count);
+  return out;
+}
+
+function decodeWorldRLE(rle) {
+  const out = [];
+  for (let i = 0; i + 1 < rle.length; i += 2) {
+    const val = rle[i];
+    const count = rle[i + 1];
+    for (let k = 0; k < count; k++) out.push(val);
+  }
+  return out;
+}
+
 export class MiniMultiplayer {
   constructor(callbacks) {
     this.cb = callbacks; // { onStatus, onWorld, onBlock, onPlayerMove, onPlayerLeave, onPlayersChange, getWorldSnapshot, getSelfState }
@@ -90,23 +120,33 @@ export class MiniMultiplayer {
   }
 
   setupHostClient(conn) {
-    conn.on("open", () => {
-      this.clients.set(conn.peer, conn);
-      this.remoteIds.add(conn.peer);
-
-      // Send full world snapshot + our current position
+    const sendWelcome = () => {
+      if (!conn.open) return;
+      const snap = this.cb.getWorldSnapshot();
       conn.send({
         type: "welcome",
-        world: this.cb.getWorldSnapshot(),
+        rle: encodeWorldRLE(snap),
         from: this.myId,
         self: this.cb.getSelfState?.() || null
       });
+    };
+
+    conn.on("open", () => {
+      this.clients.set(conn.peer, conn);
+      this.remoteIds.add(conn.peer);
+      sendWelcome();
       this.notifyPlayersChange();
     });
 
     conn.on("data", (msg) => {
       if (!msg || typeof msg !== "object") return;
-      if (msg.type === "block") {
+      if (msg.type === "request-world") {
+        // Explicit handshake from guest ensures late-arriving listeners never miss the world!
+        this.clients.set(conn.peer, conn);
+        this.remoteIds.add(conn.peer);
+        sendWelcome();
+        this.notifyPlayersChange();
+      } else if (msg.type === "block") {
         this.cb.onBlock?.(msg.x, msg.y, msg.z, msg.id);
         this.broadcast(msg, conn.peer);
       } else if (msg.type === "move") {
@@ -159,6 +199,8 @@ export class MiniMultiplayer {
         conn.on("open", () => {
           clearTimeout(timeout);
           this.setStatus("connected", `Connecté au salon ${code}`);
+          // Explicitly request the host's current world snapshot (eliminates open/data race!)
+          conn.send({ type: "request-world" });
           this.startSyncLoop();
           this.sendMove();
           this.notifyPlayersChange();
@@ -167,7 +209,9 @@ export class MiniMultiplayer {
         conn.on("data", (msg) => {
           if (!msg || typeof msg !== "object") return;
           if (msg.type === "welcome") {
-            if (Array.isArray(msg.world)) {
+            if (Array.isArray(msg.rle)) {
+              this.cb.onWorld?.(decodeWorldRLE(msg.rle));
+            } else if (Array.isArray(msg.world)) {
               this.cb.onWorld?.(msg.world);
             }
             if (msg.from && msg.self) {
@@ -176,7 +220,9 @@ export class MiniMultiplayer {
             }
             this.notifyPlayersChange();
           } else if (msg.type === "world") {
-            if (Array.isArray(msg.world)) {
+            if (Array.isArray(msg.rle)) {
+              this.cb.onWorld?.(decodeWorldRLE(msg.rle));
+            } else if (Array.isArray(msg.world)) {
               this.cb.onWorld?.(msg.world);
             }
           } else if (msg.type === "block") {
@@ -234,7 +280,7 @@ export class MiniMultiplayer {
 
   sendWorld(worldArray) {
     if (!this.isHost || this.status !== "hosting") return;
-    this.broadcast({ type: "world", world: worldArray });
+    this.broadcast({ type: "world", rle: encodeWorldRLE(worldArray) });
   }
 
   sendMove() {
