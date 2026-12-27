@@ -263,9 +263,12 @@ function buildMaterials() {
         "#include <begin_vertex>",
         `#include <begin_vertex>
          vec4 worldPosTmp = modelMatrix * vec4(transformed, 1.0);
-         float sway = sin(uTime * 1.9 + worldPosTmp.x * 0.9 + worldPosTmp.z * 0.7) * 0.045;
+         #ifdef USE_INSTANCING
+           worldPosTmp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+         #endif
+         float sway = sin(uTime * 1.9 + worldPosTmp.x * 0.9 + worldPosTmp.z * 0.7) * 0.04;
          transformed.x += sway;
-         transformed.z += sway * 0.6;`
+         transformed.z += sway * 0.55;`
       );
   };
 
@@ -301,10 +304,15 @@ let materials;
 let boxGeo;
 let particleGeo;
 let highlightMesh;
-let blockMeshes = new Map();
+let instancedMeshes = new Map(); // blockId -> THREE.InstancedMesh (1 draw call per block type!)
+let worldDirty = false;
 let cloudGroup;
 let particles = [];
+let particleMats = {};
 let worldData = new Uint8Array(WORLD_X * WORLD_Y * WORLD_Z);
+const dummyObj = new THREE.Object3D();
+const rayDir = new THREE.Vector3();
+const MAX_INSTANCES = WORLD_X * WORLD_Y * WORLD_Z;
 
 let inventory = {};
 let selectedSlot = 0;
@@ -322,10 +330,6 @@ const yawObj = { yaw: 0, pitch: 0 };
 const playerPos = new THREE.Vector3(WORLD_X / 2, 12, WORLD_Z / 2 + 5);
 const playerVel = new THREE.Vector3(0, 0, 0);
 let onGround = false;
-
-const raycaster = new THREE.Raycaster();
-raycaster.far = REACH;
-const centerVec = new THREE.Vector2(0, 0);
 
 function idx(x, y, z) {
   return x + WORLD_X * (z + WORLD_Z * y);
@@ -361,35 +365,51 @@ function isExposed(x, y, z) {
   return false;
 }
 
-function syncBlockMesh(x, y, z) {
-  const k = key(x, y, z);
-  const existing = blockMeshes.get(k);
-  const b = getBlock(x, y, z);
-  const show = b !== AIR && (b === GLASS || isExposed(x, y, z));
+function syncBlockMesh() {
+  // Handled in batch via InstancedMesh rebuildInstances()
+  worldDirty = true;
+}
 
-  if (!show) {
-    if (existing) {
-      scene.remove(existing);
-      blockMeshes.delete(k);
+function initInstancedMeshes() {
+  const ids = [GRASS, DIRT, STONE, WOOD, LEAVES, PLANKS, GLASS, DIAMOND, BEDROCK];
+  for (const id of ids) {
+    const im = new THREE.InstancedMesh(boxGeo, materials[id], MAX_INSTANCES);
+    im.count = 0;
+    im.castShadow = !isTouchDevice && id !== GLASS;
+    im.receiveShadow = !isTouchDevice && id !== GLASS;
+    im.frustumCulled = false;
+    scene.add(im);
+    instancedMeshes.set(id, im);
+  }
+}
+
+function rebuildInstances() {
+  if (!initialized || instancedMeshes.size === 0) return;
+  const counts = new Int32Array(12);
+
+  for (let y = 0; y < WORLD_Y; y++) {
+    for (let z = 0; z < WORLD_Z; z++) {
+      for (let x = 0; x < WORLD_X; x++) {
+        const b = worldData[idx(x, y, z)];
+        if (b === AIR) continue;
+        if (b !== GLASS && !isExposed(x, y, z)) continue;
+        const im = instancedMeshes.get(b);
+        if (!im) continue;
+        const i = counts[b]++;
+        dummyObj.position.set(x + 0.5, y + 0.5, z + 0.5);
+        dummyObj.rotation.set(0, 0, 0);
+        dummyObj.scale.set(1, 1, 1);
+        dummyObj.updateMatrix();
+        im.setMatrixAt(i, dummyObj.matrix);
+      }
     }
-    return;
   }
 
-  if (existing) {
-    if (existing.userData.blockId !== b) {
-      existing.material = materials[b];
-      existing.userData.blockId = b;
-    }
-    return;
+  for (const [id, im] of instancedMeshes.entries()) {
+    im.count = counts[id];
+    im.instanceMatrix.needsUpdate = true;
   }
-
-  const mesh = new THREE.Mesh(boxGeo, materials[b]);
-  mesh.position.set(x + 0.5, y + 0.5, z + 0.5);
-  mesh.castShadow = b !== GLASS;
-  mesh.receiveShadow = b !== GLASS;
-  mesh.userData = { x, y, z, blockId: b };
-  scene.add(mesh);
-  blockMeshes.set(k, mesh);
+  worldDirty = false;
 }
 
 function setBlock(x, y, z, id, updateNeighbors = true, broadcast = false) {
@@ -398,36 +418,25 @@ function setBlock(x, y, z, id, updateNeighbors = true, broadcast = false) {
   if (broadcast && mp) {
     mp.sendBlock(x, y, z, id);
   }
-  if (!updateNeighbors) return;
-  syncBlockMesh(x, y, z);
-  syncBlockMesh(x + 1, y, z);
-  syncBlockMesh(x - 1, y, z);
-  syncBlockMesh(x, y + 1, z);
-  syncBlockMesh(x, y - 1, z);
-  syncBlockMesh(x, y, z + 1);
-  syncBlockMesh(x, y, z - 1);
+  if (updateNeighbors) {
+    worldDirty = true;
+  }
 }
 
 function applyWorldSnapshot(arr) {
   if (!initialized || !arr || arr.length !== worldData.length) return;
-  clearAllBlockMeshes();
   for (let i = 0; i < worldData.length; i++) {
     worldData[i] = arr[i];
   }
-  for (let x = 0; x < WORLD_X; x++) {
-    for (let y = 0; y < WORLD_Y; y++) {
-      for (let z = 0; z < WORLD_Z; z++) {
-        syncBlockMesh(x, y, z);
-      }
-    }
-  }
+  rebuildInstances();
 }
 
 function clearAllBlockMeshes() {
-  for (const mesh of blockMeshes.values()) {
-    scene.remove(mesh);
+  for (const im of instancedMeshes.values()) {
+    im.count = 0;
+    im.instanceMatrix.needsUpdate = true;
   }
-  blockMeshes.clear();
+  worldDirty = false;
 }
 
 function resetInventory() {
@@ -577,14 +586,8 @@ function generateWorld() {
     }
   }
 
-  // Create meshes only for exposed blocks
-  for (let x = 0; x < WORLD_X; x++) {
-    for (let y = 0; y < WORLD_Y; y++) {
-      for (let z = 0; z < WORLD_Z; z++) {
-        syncBlockMesh(x, y, z);
-      }
-    }
-  }
+  // Build all exposed blocks into 9 ultra-fast InstancedMeshes (9 draw calls total!)
+  rebuildInstances();
 
   // Spawn player looking right at the Les Portiers arch
   playerPos.set(midX + 0.5, gy + 1.05, midZ + 6.5);
@@ -614,14 +617,14 @@ function initThree() {
   );
   camera.rotation.order = "YXZ";
 
-  renderer = new THREE.WebGLRenderer({ antialias: false });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.2 : 1.5));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = !isTouchDevice;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   container.innerHTML = "";
   container.appendChild(renderer.domElement);
 
@@ -701,10 +704,14 @@ function initThree() {
   }
   scene.add(cloudGroup);
 
-  // Shared geometries & materials
+  // Shared geometries, materials & InstancedMesh pool (9 draw calls total!)
   boxGeo = new THREE.BoxGeometry(1, 1, 1);
   particleGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
   materials = buildMaterials();
+  for (const [id, color] of Object.entries(particleColorById)) {
+    particleMats[id] = new THREE.MeshBasicMaterial({ color });
+  }
+  initInstancedMeshes();
 
   // Wireframe target highlight
   const hlGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.015, 1.015, 1.015));
@@ -722,8 +729,8 @@ function initThree() {
 }
 
 function spawnParticles(x, y, z, blockId) {
-  const mat = new THREE.MeshBasicMaterial({ color: particleColorById[blockId] || 0xcccccc });
-  for (let i = 0; i < 10; i++) {
+  const mat = particleMats[blockId] || particleMats[STONE];
+  for (let i = 0; i < 8; i++) {
     const m = new THREE.Mesh(particleGeo, mat);
     m.position.set(
       x + 0.5 + (Math.random() - 0.5) * 0.6,
@@ -736,16 +743,82 @@ function spawnParticles(x, y, z, blockId) {
       vx: (Math.random() - 0.5) * 4.5,
       vy: 1.5 + Math.random() * 3.2,
       vz: (Math.random() - 0.5) * 4.5,
-      life: 0.45 + Math.random() * 0.25
+      life: 0.4 + Math.random() * 0.22
     });
   }
 }
 
+// Fast integer 3D DDA voxel raymarcher — O(REACH) steps, ZERO allocations per frame!
 function getHit() {
-  raycaster.setFromCamera(centerVec, camera);
-  const targets = Array.from(blockMeshes.values());
-  const hits = raycaster.intersectObjects(targets, false);
-  return hits.length > 0 ? hits[0] : null;
+  camera.getWorldDirection(rayDir);
+  const ox = camera.position.x;
+  const oy = camera.position.y;
+  const oz = camera.position.z;
+  const dx = rayDir.x;
+  const dy = rayDir.y;
+  const dz = rayDir.z;
+
+  let x = Math.floor(ox);
+  let y = Math.floor(oy);
+  let z = Math.floor(oz);
+
+  const stepX = dx >= 0 ? 1 : -1;
+  const stepY = dy >= 0 ? 1 : -1;
+  const stepZ = dz >= 0 ? 1 : -1;
+
+  const tDeltaX = dx !== 0 ? Math.abs(1 / dx) : 1e9;
+  const tDeltaY = dy !== 0 ? Math.abs(1 / dy) : 1e9;
+  const tDeltaZ = dz !== 0 ? Math.abs(1 / dz) : 1e9;
+
+  let tMaxX = dx !== 0 ? ((dx >= 0 ? x + 1 - ox : ox - x) * tDeltaX) : 1e9;
+  let tMaxY = dy !== 0 ? ((dy >= 0 ? y + 1 - oy : oy - y) * tDeltaY) : 1e9;
+  let tMaxZ = dz !== 0 ? ((dz >= 0 ? z + 1 - oz : oz - z) * tDeltaZ) : 1e9;
+
+  let nx = 0;
+  let ny = 0;
+  let nz = 0;
+  let dist = 0;
+
+  while (dist <= REACH) {
+    if (inBounds(x, y, z)) {
+      const b = worldData[idx(x, y, z)];
+      if (b !== AIR) {
+        return { x, y, z, nx, ny, nz, blockId: b };
+      }
+    }
+    if (tMaxX < tMaxY) {
+      if (tMaxX < tMaxZ) {
+        dist = tMaxX;
+        tMaxX += tDeltaX;
+        x += stepX;
+        nx = -stepX;
+        ny = 0;
+        nz = 0;
+      } else {
+        dist = tMaxZ;
+        tMaxZ += tDeltaZ;
+        z += stepZ;
+        nx = 0;
+        ny = 0;
+        nz = -stepZ;
+      }
+    } else if (tMaxY < tMaxZ) {
+      dist = tMaxY;
+      tMaxY += tDeltaY;
+      y += stepY;
+      nx = 0;
+      ny = -stepY;
+      nz = 0;
+    } else {
+      dist = tMaxZ;
+      tMaxZ += tDeltaZ;
+      z += stepZ;
+      nx = 0;
+      ny = 0;
+      nz = -stepZ;
+    }
+  }
+  return null;
 }
 
 const mouseButtonsDown = new Set();
@@ -757,9 +830,10 @@ const BREAK_REPEAT_DELAY = 0.22;
 function performBreak() {
   const hit = getHit();
   if (!hit) return false;
-  const { x, y, z, blockId } = hit.object.userData;
+  const { x, y, z, blockId } = hit;
   if (blockId === BEDROCK) return false;
   setBlock(x, y, z, AIR, true, true);
+  rebuildInstances();
   spawnParticles(x, y, z, blockId);
   brokenCount += 1;
   // Map wood logs to planks if broken so player can always place them
@@ -772,16 +846,15 @@ function performBreak() {
 function performPlace() {
   const hit = getHit();
   if (!hit) return false;
-  const { x, y, z } = hit.object.userData;
+  const { x, y, z, nx: fnx, ny: fny, nz: fnz } = hit;
 
   const selectedItem = HOTBAR_ITEMS[selectedSlot];
   const have = inventory[selectedItem.id] || 0;
   if (have <= 0) return false;
 
-  const n = hit.face.normal;
-  const nx = x + Math.round(n.x);
-  const ny = y + Math.round(n.y);
-  const nz = z + Math.round(n.z);
+  const nx = x + fnx;
+  const ny = y + fny;
+  const nz = z + fnz;
   if (!inBounds(nx, ny, nz) || getBlock(nx, ny, nz) !== AIR) return false;
 
   // Check horizontal/vertical overlap with player
@@ -818,6 +891,7 @@ function performPlace() {
   }
 
   setBlock(nx, ny, nz, selectedItem.id, true, true);
+  rebuildInstances();
   inventory[selectedItem.id] = have - 1;
   placedCount += 1;
   updateHud();
@@ -922,12 +996,11 @@ function update(dt) {
   camera.rotation.y = yawObj.yaw;
   camera.rotation.x = yawObj.pitch;
 
-  // Target block highlight
+  // Target block highlight (zero-allocation voxel DDA)
   if (isControlActive()) {
     const hit = getHit();
     if (hit) {
-      const { x, y, z } = hit.object.userData;
-      highlightMesh.position.set(x + 0.5, y + 0.5, z + 0.5);
+      highlightMesh.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
       highlightMesh.visible = true;
     } else {
       highlightMesh.visible = false;
@@ -993,6 +1066,9 @@ function loop(ts) {
     camera.position.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
     camera.rotation.y = yawObj.yaw;
     camera.rotation.x = yawObj.pitch;
+  }
+  if (worldDirty) {
+    rebuildInstances();
   }
   renderer.render(scene, camera);
   rafId = requestAnimationFrame(loop);
