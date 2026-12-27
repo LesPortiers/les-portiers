@@ -673,3 +673,125 @@ body {
     bottom: 8px;
   }
 }
+
+/* ---------- Secret Mini Minecraft 2D Overlay ---------- */
+.mc-game-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #4b79e4;
+  display: none;
+}
+
+.mc-game-overlay.open {
+  display: block;
+}
+
+.mc-game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  image-rendering: pixelated;
+}
+
+.mc-game-hud-top {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 1010;
+  flex-wrap: wrap;
+}
+
+.mc-game-help {
+  background: rgba(0, 0, 0, 0.58);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  padding: 8px 12px;
+  font-size: clamp(0.46rem, 1.1vw, 0.58rem);
+  line-height: 1.6;
+  color: #f4f4f4;
+  text-shadow: 1px 1px 0 #111;
+}
+
+.mc-game-actions {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+}
+
+.mc-mini-btn {
+  font-family: var(--pixel-font);
+  font-size: clamp(0.48rem, 1.1vw, 0.6rem);
+  color: #fff;
+  text-shadow: 1px 1px 0 #222;
+  background: #6e6e6e;
+  border: 2px solid #121212;
+  box-shadow: inset 2px 2px 0 #a8a8a8, inset -2px -2px 0 #444;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.mc-mini-btn:hover {
+  background: #7c84aa;
+  color: #ffffa0;
+}
+
+.mc-mini-btn-close:hover {
+  background: #b54a4a;
+}
+
+.mc-hotbar {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  background: rgba(20, 20, 20, 0.72);
+  padding: 5px;
+  border: 3px solid #121212;
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.2);
+  z-index: 1010;
+}
+
+.mc-slot {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  background: rgba(120, 120, 120, 0.55);
+  border: 3px solid #383838;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.mc-slot canvas {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+
+.mc-slot.active {
+  border-color: #ffffff;
+  background: rgba(180, 180, 180, 0.7);
+  box-shadow: 0 0 0 2px #111;
+}
+
+.mc-slot-num {
+  position: absolute;
+  bottom: 2px;
+  right: 3px;
+  font-family: var(--pixel-font);
+  font-size: 0.42rem;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000;
+}

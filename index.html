@@ -151,6 +151,23 @@
     </footer>
   </div>
 
+  <!-- Secret Mini Minecraft 2D Demo (unlocks after 20 knocks!) -->
+  <div class="mc-game-overlay" id="mcGameOverlay" hidden role="dialog" aria-label="Mini Minecraft">
+    <canvas id="mcGameCanvas" class="mc-game-canvas"></canvas>
+    <div class="mc-game-hud-top">
+      <div class="mc-game-help">
+        Q/D ou ←/→ Bouger · Espace Sauter · Clic G Casser · Clic D Poser · 1-7 Bloc
+      </div>
+      <div class="mc-game-actions">
+        <button type="button" class="mc-mini-btn" id="mcGameSkinBtn">Skin: Osamaitre</button>
+        <button type="button" class="mc-mini-btn" id="mcGameResetBtn">Régénérer</button>
+        <button type="button" class="mc-mini-btn mc-mini-btn-close" id="mcGameClose">Retour</button>
+      </div>
+    </div>
+    <div class="mc-hotbar" id="mcHotbar" aria-label="Barre de blocs"></div>
+  </div>
+
   <script src="./script.js"></script>
+  <script src="./minicraft.js"></script>
 </body>
 </html>
