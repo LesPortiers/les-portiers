@@ -993,3 +993,140 @@ body {
   font-size: 0.45rem;
   white-space: nowrap;
 }
+
+/* ---------- Touch Controls (mobile / tablet) ---------- */
+.mc-touch-controls {
+  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1008;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.mc-game-overlay.touch-active .mc-touch-controls {
+  display: block;
+}
+
+@media (pointer: coarse), (hover: none) {
+  .mc-game-overlay.open .mc-touch-controls {
+    display: block;
+  }
+
+  .mc-game-help {
+    display: none;
+  }
+}
+
+.mc-dpad {
+  position: fixed;
+  left: 14px;
+  bottom: 84px;
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(3, 48px);
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.mc-dpad-up { grid-column: 2; grid-row: 1; }
+.mc-dpad-left { grid-column: 1; grid-row: 2; }
+.mc-dpad-right { grid-column: 3; grid-row: 2; }
+.mc-dpad-down { grid-column: 2; grid-row: 3; }
+
+.mc-touch-actions {
+  position: fixed;
+  right: 14px;
+  bottom: 84px;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+  gap: 8px;
+  align-items: center;
+  justify-items: end;
+  pointer-events: auto;
+}
+
+.mc-tbtn {
+  font-family: var(--pixel-font);
+  font-size: 0.72rem;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000;
+  background: rgba(30, 30, 30, 0.56);
+  border: 2px solid rgba(255, 255, 255, 0.42);
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mc-tbtn:active,
+.mc-tbtn.pressed {
+  background: rgba(124, 132, 170, 0.85);
+  border-color: #fff;
+  transform: scale(0.95);
+}
+
+.mc-tbtn-action {
+  grid-row: 1;
+  min-width: 78px;
+  min-height: 54px;
+  font-size: 0.52rem;
+  padding: 8px 10px;
+}
+
+.mc-tbtn-break {
+  background: rgba(160, 56, 56, 0.68);
+  border-color: rgba(255, 190, 190, 0.65);
+}
+
+.mc-tbtn-place {
+  background: rgba(56, 132, 74, 0.68);
+  border-color: rgba(190, 255, 204, 0.65);
+}
+
+.mc-tbtn-jump {
+  grid-column: 1 / span 2;
+  grid-row: 2;
+  width: 100%;
+  min-height: 50px;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 600px) {
+  .mc-hotbar {
+    bottom: 10px;
+    padding: 4px;
+    gap: 3px;
+  }
+
+  .mc-slot {
+    width: 42px;
+    height: 42px;
+  }
+
+  .mc-slot canvas {
+    width: 24px;
+    height: 24px;
+  }
+
+  .mc-dpad {
+    left: 10px;
+    bottom: 66px;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 44px);
+  }
+
+  .mc-touch-actions {
+    right: 10px;
+    bottom: 66px;
+  }
+}

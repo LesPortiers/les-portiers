@@ -26,6 +26,22 @@ const mpActiveRow = document.getElementById("mcMpActiveRow");
 const mpCopyBtn = document.getElementById("mcMpCopyBtn");
 const mpLeaveBtn = document.getElementById("mcMpLeaveBtn");
 
+// Touch controls UI elements
+const touchControlsEl = document.getElementById("mcTouchControls");
+const touchBreakBtn = document.getElementById("mcTouchBreakBtn");
+const touchPlaceBtn = document.getElementById("mcTouchPlaceBtn");
+const isTouchDevice =
+  window.matchMedia?.("(pointer: coarse), (hover: none)")?.matches ||
+  "ontouchstart" in window;
+let touchPlaying = false;
+let lookTouchId = null;
+let lastTouchX = 0;
+let lastTouchY = 0;
+
+function isControlActive() {
+  return pointerLocked || touchPlaying;
+}
+
 if (!overlay || !container || !hotbarEl) {
   throw new Error("Mini Minecraft overlay elements missing");
 }
@@ -907,7 +923,7 @@ function update(dt) {
   camera.rotation.x = yawObj.pitch;
 
   // Target block highlight
-  if (pointerLocked) {
+  if (isControlActive()) {
     const hit = getHit();
     if (hit) {
       const { x, y, z } = hit.object.userData;
@@ -920,11 +936,11 @@ function update(dt) {
     highlightMesh.visible = false;
   }
 
-  // Hold-to-repeat place/break while mouse button is held down
+  // Hold-to-repeat place/break while mouse/touch button is held down
   if (actionCooldown > 0) {
     actionCooldown = Math.max(0, actionCooldown - dt);
   }
-  if (pointerLocked && actionCooldown <= 0) {
+  if (isControlActive() && actionCooldown <= 0) {
     if (mouseButtonsDown.has(2) || (mouseButtonsDown.has(0) && shiftHeld)) {
       if (performPlace()) actionCooldown = PLACE_REPEAT_DELAY;
       else actionCooldown = 0.05;
@@ -968,7 +984,7 @@ function loop(ts) {
   if (!running) return;
   const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
   lastTime = ts;
-  if (pointerLocked) {
+  if (isControlActive()) {
     update(dt);
   } else {
     // Keep sky & other players alive even while paused
@@ -985,8 +1001,10 @@ function loop(ts) {
 function openMiniMinecraft() {
   if (running) return;
   running = true;
+  touchPlaying = false;
   overlay.hidden = false;
   overlay.classList.add("open");
+  if (isTouchDevice) overlay.classList.add("touch-active");
   initThree();
   onResize();
   if (pauseOverlay) pauseOverlay.hidden = false;
@@ -996,12 +1014,15 @@ function openMiniMinecraft() {
 
 function closeMiniMinecraft() {
   running = false;
+  touchPlaying = false;
+  lookTouchId = null;
   if (rafId) cancelAnimationFrame(rafId);
   if (document.pointerLockElement) {
     document.exitPointerLock?.();
   }
   keys.clear();
-  overlay.classList.remove("open");
+  mouseButtonsDown.clear();
+  overlay.classList.remove("open", "touch-active");
   overlay.hidden = true;
 }
 
@@ -1092,7 +1113,13 @@ window.addEventListener(
 
 if (resumeBtn) {
   resumeBtn.addEventListener("click", () => {
-    if (renderer) renderer.domElement.requestPointerLock?.();
+    if (isTouchDevice) {
+      touchPlaying = true;
+      overlay.classList.add("touch-active");
+      if (pauseOverlay) pauseOverlay.hidden = true;
+    } else if (renderer) {
+      renderer.domElement.requestPointerLock?.();
+    }
   });
 }
 if (quitBtn) quitBtn.addEventListener("click", closeMiniMinecraft);
@@ -1100,11 +1127,136 @@ if (closeBtn) closeBtn.addEventListener("click", closeMiniMinecraft);
 if (resetBtn) {
   resetBtn.addEventListener("click", () => {
     generateWorld();
-    if (renderer && !pointerLocked) {
+    if (!isTouchDevice && renderer && !pointerLocked) {
       renderer.domElement.requestPointerLock?.();
     }
   });
 }
+
+// ---------- Touchscreen Controls (D-Pad, Casser, Poser, Sauter, Drag-to-Look) ----------
+if (touchControlsEl) {
+  touchControlsEl.querySelectorAll("[data-key]").forEach((btn) => {
+    const code = btn.getAttribute("data-key");
+    const down = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      overlay.classList.add("touch-active");
+      touchPlaying = true;
+      keys.add(code);
+      btn.classList.add("pressed");
+    };
+    const up = (e) => {
+      e.preventDefault();
+      keys.delete(code);
+      btn.classList.remove("pressed");
+    };
+    btn.addEventListener("touchstart", down, { passive: false });
+    btn.addEventListener("touchend", up, { passive: false });
+    btn.addEventListener("touchcancel", up, { passive: false });
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") return;
+      down(e);
+    });
+    btn.addEventListener("pointerup", (e) => {
+      if (e.pointerType === "touch") return;
+      up(e);
+    });
+    btn.addEventListener("pointerleave", (e) => {
+      if (e.pointerType === "touch") return;
+      up(e);
+    });
+  });
+}
+
+function bindHoldAction(btn, buttonNum, fn, cooldown) {
+  if (!btn) return;
+  const start = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    overlay.classList.add("touch-active");
+    touchPlaying = true;
+    btn.classList.add("pressed");
+    mouseButtonsDown.add(buttonNum);
+    fn();
+    actionCooldown = cooldown;
+  };
+  const end = (e) => {
+    e.preventDefault();
+    btn.classList.remove("pressed");
+    mouseButtonsDown.delete(buttonNum);
+  };
+  btn.addEventListener("touchstart", start, { passive: false });
+  btn.addEventListener("touchend", end, { passive: false });
+  btn.addEventListener("touchcancel", end, { passive: false });
+  btn.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "touch") return;
+    start(e);
+  });
+  btn.addEventListener("pointerup", (e) => {
+    if (e.pointerType === "touch") return;
+    end(e);
+  });
+  btn.addEventListener("pointerleave", (e) => {
+    if (e.pointerType === "touch") return;
+    end(e);
+  });
+}
+
+bindHoldAction(touchBreakBtn, 0, performBreak, BREAK_REPEAT_DELAY);
+bindHoldAction(touchPlaceBtn, 2, performPlace, PLACE_REPEAT_DELAY);
+
+// Drag anywhere on the 3D canvas to look around on touchscreens
+container.addEventListener(
+  "touchstart",
+  (e) => {
+    if (!running || !isControlActive()) return;
+    if (e.target.closest(".mc-touch-controls, .mc-hotbar, .mc-game-hud-top, .mc-pause-overlay")) {
+      return;
+    }
+    if (lookTouchId === null && e.changedTouches.length > 0) {
+      const t = e.changedTouches[0];
+      lookTouchId = t.identifier;
+      lastTouchX = t.clientX;
+      lastTouchY = t.clientY;
+    }
+  },
+  { passive: true }
+);
+
+container.addEventListener(
+  "touchmove",
+  (e) => {
+    if (lookTouchId === null || !running || !isControlActive()) return;
+    for (const t of e.changedTouches) {
+      if (t.identifier === lookTouchId) {
+        e.preventDefault();
+        const dx = t.clientX - lastTouchX;
+        const dy = t.clientY - lastTouchY;
+        lastTouchX = t.clientX;
+        lastTouchY = t.clientY;
+        const sens = 0.0052;
+        yawObj.yaw -= dx * sens;
+        yawObj.pitch = Math.max(
+          -Math.PI / 2 + 0.04,
+          Math.min(Math.PI / 2 - 0.04, yawObj.pitch - dy * sens)
+        );
+        break;
+      }
+    }
+  },
+  { passive: false }
+);
+
+const clearLookTouch = (e) => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      lookTouchId = null;
+      break;
+    }
+  }
+};
+container.addEventListener("touchend", clearLookTouch, { passive: true });
+container.addEventListener("touchcancel", clearLookTouch, { passive: true });
 
 // Expose globally for script.js (20-knock unlock)
 window.openMiniMinecraft = openMiniMinecraft;
