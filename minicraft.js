@@ -3,6 +3,7 @@
    Three.js voxel sandbox with crisp pixel textures & item counter.
    ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+import { MiniMultiplayer } from "./multiplayer.js";
 
 const overlay = document.getElementById("mcGameOverlay");
 const container = document.getElementById("mcGameCanvasWrap");
@@ -13,6 +14,17 @@ const statsEl = document.getElementById("mcStats");
 const pauseOverlay = document.getElementById("mcPauseOverlay");
 const resumeBtn = document.getElementById("mcResumeBtn");
 const quitBtn = document.getElementById("mcQuitBtn");
+
+// Multiplayer UI elements
+const multiBadge = document.getElementById("mcMultiBadge");
+const mpStatusEl = document.getElementById("mcMpStatus");
+const mpNameInput = document.getElementById("mcMpName");
+const mpCodeInput = document.getElementById("mcMpCode");
+const mpHostBtn = document.getElementById("mcMpHostBtn");
+const mpJoinBtn = document.getElementById("mcMpJoinBtn");
+const mpActiveRow = document.getElementById("mcMpActiveRow");
+const mpCopyBtn = document.getElementById("mcMpCopyBtn");
+const mpLeaveBtn = document.getElementById("mcMpLeaveBtn");
 
 if (!overlay || !container || !hotbarEl) {
   throw new Error("Mini Minecraft overlay elements missing");
@@ -364,9 +376,12 @@ function syncBlockMesh(x, y, z) {
   blockMeshes.set(k, mesh);
 }
 
-function setBlock(x, y, z, id, updateNeighbors = true) {
+function setBlock(x, y, z, id, updateNeighbors = true, broadcast = false) {
   if (!inBounds(x, y, z)) return;
   worldData[idx(x, y, z)] = id;
+  if (broadcast && mp) {
+    mp.sendBlock(x, y, z, id);
+  }
   if (!updateNeighbors) return;
   syncBlockMesh(x, y, z);
   syncBlockMesh(x + 1, y, z);
@@ -375,6 +390,21 @@ function setBlock(x, y, z, id, updateNeighbors = true) {
   syncBlockMesh(x, y - 1, z);
   syncBlockMesh(x, y, z + 1);
   syncBlockMesh(x, y, z - 1);
+}
+
+function applyWorldSnapshot(arr) {
+  if (!initialized || !arr || arr.length !== worldData.length) return;
+  clearAllBlockMeshes();
+  for (let i = 0; i < worldData.length; i++) {
+    worldData[i] = arr[i];
+  }
+  for (let x = 0; x < WORLD_X; x++) {
+    for (let y = 0; y < WORLD_Y; y++) {
+      for (let z = 0; z < WORLD_Z; z++) {
+        syncBlockMesh(x, y, z);
+      }
+    }
+  }
 }
 
 function clearAllBlockMeshes() {
@@ -548,6 +578,9 @@ function generateWorld() {
   onGround = false;
 
   resetInventory();
+  if (mp && mp.isHost) {
+    mp.sendWorld(Array.from(worldData));
+  }
 }
 
 function initThree() {
@@ -710,7 +743,7 @@ function performBreak() {
   if (!hit) return false;
   const { x, y, z, blockId } = hit.object.userData;
   if (blockId === BEDROCK) return false;
-  setBlock(x, y, z, AIR);
+  setBlock(x, y, z, AIR, true, true);
   spawnParticles(x, y, z, blockId);
   brokenCount += 1;
   // Map wood logs to planks if broken so player can always place them
@@ -768,7 +801,7 @@ function performPlace() {
     }
   }
 
-  setBlock(nx, ny, nz, selectedItem.id);
+  setBlock(nx, ny, nz, selectedItem.id, true, true);
   inventory[selectedItem.id] = have - 1;
   placedCount += 1;
   updateHud();
@@ -901,6 +934,9 @@ function update(dt) {
     }
   }
 
+  // Update remote multiplayer players smoothly
+  updateRemoteAvatars(dt);
+
   // Animate GLSL waving leaves shader
   leafUniforms.uTime.value += dt;
 
@@ -934,9 +970,10 @@ function loop(ts) {
   lastTime = ts;
   if (pointerLocked) {
     update(dt);
-  } else if (cloudGroup) {
-    // Gentle sky life even when paused
-    cloudGroup.position.x += dt * 0.25;
+  } else {
+    // Keep sky & other players alive even while paused
+    if (cloudGroup) cloudGroup.position.x += dt * 0.25;
+    updateRemoteAvatars(dt);
     camera.position.set(playerPos.x, playerPos.y + EYE_HEIGHT, playerPos.z);
     camera.rotation.y = yawObj.yaw;
     camera.rotation.x = yawObj.pitch;
@@ -1012,6 +1049,8 @@ document.addEventListener("mousemove", (e) => {
 
 window.addEventListener("keydown", (e) => {
   if (!running) return;
+  const tag = document.activeElement?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
   if (e.key === "Shift") shiftHeld = true;
   if (e.code === "KeyR" && pointerLocked) {
     generateWorld();
@@ -1069,3 +1108,348 @@ if (resetBtn) {
 
 // Expose globally for script.js (20-knock unlock)
 window.openMiniMinecraft = openMiniMinecraft;
+
+/* =========================================================
+   3D Remote Player Avatars + P2P Multiplayer Wiring
+   ========================================================= */
+const remoteAvatars = new Map(); // id -> { group, head, armL, armR, legL, legR, targetPos, targetYaw, targetPitch, moving, walkPhase, name, labelSprite }
+const skinCache = new Map(); // skinKey -> HTMLImageElement | null
+
+function resolveSkinUrl(name) {
+  const clean = (name || "").trim();
+  const low = clean.toLowerCase();
+  if (low === "osamaitre") return "./assets/osamaitre.png";
+  if (low === "mahfaeraak") return "./assets/mahfaeraak.png";
+  if (/^[a-zA-Z0-9_]{3,16}$/.test(clean)) return `https://mc-heads.net/skin/${encodeURIComponent(clean)}`;
+  return "./assets/osamaitre.png";
+}
+
+function getLocalPlayerName() {
+  const v = (mpNameInput?.value || "").trim();
+  if (v) return v.slice(0, 16);
+  return localStorage.getItem("lp_mp_name") || "Osamaitre";
+}
+
+function cropPartTex(img, sx, sy, sw, sh, flipX = false, overlay = null) {
+  const c = document.createElement("canvas");
+  c.width = sw;
+  c.height = sh;
+  const g = c.getContext("2d");
+  g.imageSmoothingEnabled = false;
+  const draw = (lx, ly) => {
+    if (flipX) {
+      g.save();
+      g.translate(sw, 0);
+      g.scale(-1, 1);
+      g.drawImage(img, lx, ly, sw, sh, 0, 0, sw, sh);
+      g.restore();
+    } else {
+      g.drawImage(img, lx, ly, sw, sh, 0, 0, sw, sh);
+    }
+  };
+  draw(sx, sy);
+  if (overlay) draw(overlay[0], overlay[1]);
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeNametagSprite(name) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 56;
+  const g = c.getContext("2d");
+  g.font = 'bold 24px "Press Start 2P", monospace';
+  const tw = Math.min(236, g.measureText(name).width + 26);
+  g.fillStyle = "rgba(0, 0, 0, 0.58)";
+  g.fillRect((256 - tw) / 2, 10, tw, 36);
+  g.fillStyle = "#ffffff";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(name, 128, 29);
+  const tex = new THREE.CanvasTexture(c);
+  tex.minFilter = THREE.LinearFilter;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(1.6, 0.35, 1);
+  sprite.position.set(0, 2.18, 0);
+  return sprite;
+}
+
+function applySkinToAvatar(avatar, name) {
+  const url = resolveSkinUrl(name);
+  if (avatar.skinUrl === url) return;
+  avatar.skinUrl = url;
+
+  const applyImg = (img) => {
+    const isModern = img.naturalHeight >= 64;
+    const setMat = (mesh, tex) => {
+      mesh.material = new THREE.MeshLambertMaterial({ map: tex });
+    };
+    setMat(avatar.head, cropPartTex(img, 8, 8, 8, 8, false, [40, 8]));
+    setMat(avatar.torso, cropPartTex(img, 20, 20, 8, 12, false, isModern ? [20, 36] : null));
+    setMat(avatar.armR, cropPartTex(img, 44, 20, 4, 12, false, isModern ? [44, 36] : null));
+    setMat(
+      avatar.armL,
+      isModern
+        ? cropPartTex(img, 36, 52, 4, 12, false, [52, 52])
+        : cropPartTex(img, 44, 20, 4, 12, true, null)
+    );
+    setMat(avatar.legR, cropPartTex(img, 4, 20, 4, 12, false, isModern ? [4, 36] : null));
+    setMat(
+      avatar.legL,
+      isModern
+        ? cropPartTex(img, 20, 52, 4, 12, false, [4, 52])
+        : cropPartTex(img, 4, 20, 4, 12, true, null)
+    );
+  };
+
+  if (skinCache.has(url)) {
+    const cached = skinCache.get(url);
+    if (cached) applyImg(cached);
+    return;
+  }
+
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    skinCache.set(url, img);
+    applyImg(img);
+  };
+  img.onerror = () => {
+    skinCache.set(url, null);
+  };
+  img.src = url;
+}
+
+function getOrCreateRemoteAvatar(id, name) {
+  if (remoteAvatars.has(id)) {
+    const av = remoteAvatars.get(id);
+    if (name && av.name !== name) {
+      av.name = name;
+      av.group.remove(av.labelSprite);
+      av.labelSprite = makeNametagSprite(name);
+      av.group.add(av.labelSprite);
+      applySkinToAvatar(av, name);
+    }
+    return av;
+  }
+
+  const group = new THREE.Group();
+  const baseMat = new THREE.MeshLambertMaterial({ color: 0x3b82f6 });
+  const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c29b });
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), skinMat);
+  head.position.set(0, 1.54, 0);
+  head.castShadow = true;
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.72, 0.24), baseMat);
+  torso.position.set(0, 0.96, 0);
+  torso.castShadow = true;
+
+  const armGeo = new THREE.BoxGeometry(0.22, 0.68, 0.22);
+  armGeo.translate(0, -0.26, 0);
+  const armR = new THREE.Mesh(armGeo, skinMat);
+  armR.position.set(-0.35, 1.24, 0);
+  armR.castShadow = true;
+  const armL = new THREE.Mesh(armGeo, skinMat);
+  armL.position.set(0.35, 1.24, 0);
+  armL.castShadow = true;
+
+  const legGeo = new THREE.BoxGeometry(0.22, 0.66, 0.22);
+  legGeo.translate(0, -0.3, 0);
+  const legR = new THREE.Mesh(legGeo, baseMat);
+  legR.position.set(-0.12, 0.62, 0);
+  legR.castShadow = true;
+  const legL = new THREE.Mesh(legGeo, baseMat);
+  legL.position.set(0.12, 0.62, 0);
+  legL.castShadow = true;
+
+  const labelSprite = makeNametagSprite(name || "Portier");
+
+  group.add(head, torso, armR, armL, legR, legL, labelSprite);
+  if (scene) scene.add(group);
+
+  const av = {
+    group,
+    head,
+    torso,
+    armR,
+    armL,
+    legR,
+    legL,
+    labelSprite,
+    name: name || "Portier",
+    skinUrl: "",
+    targetPos: new THREE.Vector3(WORLD_X / 2, 6, WORLD_Z / 2),
+    targetYaw: 0,
+    targetPitch: 0,
+    moving: false,
+    walkPhase: 0
+  };
+  applySkinToAvatar(av, av.name);
+  remoteAvatars.set(id, av);
+  return av;
+}
+
+function removeRemoteAvatar(id) {
+  const av = remoteAvatars.get(id);
+  if (!av) return;
+  if (scene) scene.remove(av.group);
+  remoteAvatars.delete(id);
+}
+
+function updateRemoteAvatars(dt) {
+  const lerpK = Math.min(1, dt * 14);
+  for (const av of remoteAvatars.values()) {
+    av.group.position.lerp(av.targetPos, lerpK);
+    // Align avatar facing direction with Three.js camera yaw
+    av.group.rotation.y = av.targetYaw + Math.PI;
+    av.head.rotation.x = -av.targetPitch * 0.7;
+
+    if (av.moving) {
+      av.walkPhase += dt * 10;
+      const swing = Math.sin(av.walkPhase) * 0.55;
+      av.armR.rotation.x = swing;
+      av.armL.rotation.x = -swing;
+      av.legR.rotation.x = -swing;
+      av.legL.rotation.x = swing;
+    } else {
+      av.armR.rotation.x *= 0.82;
+      av.armL.rotation.x *= 0.82;
+      av.legR.rotation.x *= 0.82;
+      av.legL.rotation.x *= 0.82;
+    }
+  }
+}
+
+const mp = new MiniMultiplayer({
+  onStatus(status, message, roomCode) {
+    if (mpStatusEl) {
+      mpStatusEl.textContent = message;
+      mpStatusEl.className = "mc-mp-status";
+      if (status === "hosting" || status === "connected") mpStatusEl.classList.add("ok");
+      else if (status === "connecting") mpStatusEl.classList.add("wait");
+      else if (status === "error") mpStatusEl.classList.add("err");
+    }
+    if (mpActiveRow) {
+      mpActiveRow.hidden = !(status === "hosting" || status === "connected");
+    }
+    if (mpCodeInput && roomCode && (status === "hosting" || status === "connected")) {
+      mpCodeInput.value = roomCode;
+    }
+  },
+  onPlayersChange(count, roomCode) {
+    if (!multiBadge) return;
+    const active = mp.status === "hosting" || mp.status === "connected";
+    multiBadge.hidden = !active;
+    if (active) {
+      multiBadge.textContent = `👥 ${count} · ${roomCode}`;
+    }
+  },
+  getWorldSnapshot() {
+    return Array.from(worldData);
+  },
+  getSelfState() {
+    const moving =
+      keys.has("KeyW") ||
+      keys.has("KeyA") ||
+      keys.has("KeyS") ||
+      keys.has("KeyD") ||
+      keys.has("ArrowUp") ||
+      keys.has("ArrowDown") ||
+      keys.has("ArrowLeft") ||
+      keys.has("ArrowRight");
+    return {
+      x: Number(playerPos.x.toFixed(3)),
+      y: Number(playerPos.y.toFixed(3)),
+      z: Number(playerPos.z.toFixed(3)),
+      yaw: Number(yawObj.yaw.toFixed(3)),
+      pitch: Number(yawObj.pitch.toFixed(3)),
+      moving,
+      name: getLocalPlayerName()
+    };
+  },
+  onWorld(worldArr) {
+    applyWorldSnapshot(worldArr);
+  },
+  onBlock(x, y, z, id) {
+    setBlock(x, y, z, id, true, false);
+  },
+  onPlayerMove(packet) {
+    if (!initialized || !packet || !packet.id) return;
+    const av = getOrCreateRemoteAvatar(packet.id, packet.name);
+    av.targetPos.set(packet.x, packet.y, packet.z);
+    av.targetYaw = packet.yaw || 0;
+    av.targetPitch = packet.pitch || 0;
+    av.moving = Boolean(packet.moving);
+  },
+  onPlayerLeave(id) {
+    removeRemoteAvatar(id);
+  }
+});
+
+// Wire Multiplayer UI buttons
+if (mpNameInput) {
+  const savedName = localStorage.getItem("lp_mp_name") || "Osamaitre";
+  mpNameInput.value = savedName;
+  mpNameInput.addEventListener("change", () => {
+    const clean = mpNameInput.value.trim().slice(0, 16) || "Osamaitre";
+    mpNameInput.value = clean;
+    localStorage.setItem("lp_mp_name", clean);
+    mp.sendMove();
+  });
+}
+
+if (mpHostBtn) {
+  mpHostBtn.addEventListener("click", () => {
+    initThree();
+    mp.host();
+  });
+}
+
+if (mpJoinBtn) {
+  mpJoinBtn.addEventListener("click", () => {
+    initThree();
+    mp.join(mpCodeInput?.value || "");
+  });
+}
+
+if (mpLeaveBtn) {
+  mpLeaveBtn.addEventListener("click", () => {
+    mp.disconnect(true);
+  });
+}
+
+if (mpCopyBtn) {
+  mpCopyBtn.addEventListener("click", async () => {
+    if (!mp.roomCode) return;
+    const url = `${window.location.origin}${window.location.pathname}?room=${mp.roomCode}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      const old = mpCopyBtn.textContent;
+      mpCopyBtn.textContent = "Copié !";
+      setTimeout(() => {
+        mpCopyBtn.textContent = old;
+      }, 1600);
+    } catch {
+      window.prompt("Lien d'invitation :", url);
+    }
+  });
+}
+
+// Direct invite link support: ?room=ABCD opens the 3D overlay ready to join!
+const urlRoom = new URLSearchParams(window.location.search).get("room");
+if (urlRoom) {
+  const cleanCode = urlRoom.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  if (cleanCode && mpCodeInput) {
+    mpCodeInput.value = cleanCode;
+    // Open straight into pause menu so friend clicks Rejoindre (or auto-join!)
+    setTimeout(() => {
+      openMiniMinecraft();
+      mp.join(cleanCode);
+    }, 120);
+  }
+}

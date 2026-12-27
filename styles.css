@@ -896,3 +896,100 @@ body {
 .mc-pause-card .mc-btn {
   width: 100%;
 }
+
+/* ---------- Multiplayer P2P Panel ---------- */
+.mc-multi-badge {
+  background: rgba(15, 38, 22, 0.8);
+  border: 2px solid #59d97f;
+  padding: 7px 10px;
+  font-size: clamp(0.46rem, 1.05vw, 0.56rem);
+  color: #b7ffca;
+  text-shadow: 1px 1px 0 #111;
+}
+
+.mc-multi-badge[hidden] {
+  display: none;
+}
+
+.mc-mp-box {
+  width: 100%;
+  background: rgba(18, 18, 18, 0.72);
+  border: 2px solid #4d4d4d;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mc-mp-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.48rem;
+  color: #e6e6e6;
+}
+
+.mc-mp-status {
+  color: #a8b4c4;
+}
+
+.mc-mp-status.ok {
+  color: #6df093;
+}
+
+.mc-mp-status.err {
+  color: #ff8e8e;
+}
+
+.mc-mp-status.wait {
+  color: #ffd966;
+}
+
+.mc-mp-row {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.mc-mp-row[hidden] {
+  display: none;
+}
+
+.mc-mp-input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--pixel-font);
+  font-size: 0.48rem;
+  color: #fff;
+  background: #1a1a1a;
+  border: 2px solid #555;
+  padding: 8px;
+  outline: none;
+}
+
+.mc-mp-input:focus {
+  border-color: #7c84aa;
+}
+
+.mc-mp-code {
+  max-width: 92px;
+  text-transform: uppercase;
+  text-align: center;
+  letter-spacing: 0.08em;
+}
+
+.mc-mp-host {
+  background: #3d7548;
+  box-shadow: inset 2px 2px 0 #70b87d, inset -2px -2px 0 #264d2d;
+}
+
+.mc-mp-host:hover {
+  background: #4e915b;
+}
+
+.mc-mp-row .mc-mini-btn {
+  padding: 8px;
+  font-size: 0.45rem;
+  white-space: nowrap;
+}

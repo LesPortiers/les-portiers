@@ -163,6 +163,7 @@
         </div>
       </div>
       <div class="mc-game-actions">
+        <div class="mc-multi-badge" id="mcMultiBadge" hidden>👥 1</div>
         <button type="button" class="mc-mini-btn" id="mcGameResetBtn">Régénérer</button>
         <button type="button" class="mc-mini-btn mc-mini-btn-close" id="mcGameClose">Retour</button>
       </div>
@@ -173,6 +174,40 @@
         <h2 class="mc-pause-title">DERRIÈRE LA PORTE</h2>
         <p class="mc-pause-sub">Mini démo Minecraft 3D</p>
         <button type="button" class="mc-btn" id="mcResumeBtn">Jouer</button>
+
+        <div class="mc-mp-box">
+          <div class="mc-mp-head">
+            <span>Multi P2P</span>
+            <span class="mc-mp-status" id="mcMpStatus">Solo</span>
+          </div>
+          <div class="mc-mp-row">
+            <input
+              type="text"
+              class="mc-mp-input"
+              id="mcMpName"
+              maxlength="16"
+              placeholder="Pseudo (ex: Osamaitre)"
+              aria-label="Pseudo Minecraft"
+            />
+          </div>
+          <div class="mc-mp-row">
+            <button type="button" class="mc-mini-btn mc-mp-host" id="mcMpHostBtn">Héberger</button>
+            <input
+              type="text"
+              class="mc-mp-input mc-mp-code"
+              id="mcMpCode"
+              maxlength="6"
+              placeholder="CODE"
+              aria-label="Code du salon"
+            />
+            <button type="button" class="mc-mini-btn" id="mcMpJoinBtn">Rejoindre</button>
+          </div>
+          <div class="mc-mp-row" id="mcMpActiveRow" hidden>
+            <button type="button" class="mc-mini-btn" id="mcMpCopyBtn">Copier lien</button>
+            <button type="button" class="mc-mini-btn mc-mini-btn-close" id="mcMpLeaveBtn">Quitter multi</button>
+          </div>
+        </div>
+
         <button type="button" class="mc-mini-btn mc-mini-btn-close" id="mcQuitBtn">Retour à l'accueil</button>
       </div>
     </div>
